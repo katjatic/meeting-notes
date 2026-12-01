@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+sqlalchemy
+alembic
+groq
+google-genai
+python-dotenv
+
+# Testing
+pytest
+httpx
+
+# Linting and formatting
+ruff
