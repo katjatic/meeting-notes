@@ -9,6 +9,7 @@ Rules (see CLAUDE.md, LLM and Logging):
 """
 
 import json
+import re
 import time
 from collections.abc import Sequence
 from datetime import date
@@ -79,7 +80,11 @@ def build_user_message(text: str, meeting_date: date | None) -> str:
     parts = []
     if meeting_date is not None:
         parts.append(f"<meeting_date>{meeting_date.isoformat()}</meeting_date>")
-    parts.append(f"<notes>\n{text}\n</notes>")
+    # A note containing the closing tag could end the data block early and let the rest of
+    # the note act as instructions, so the tag is defused. Only the message changes: the
+    # saved and logged text stays the original.
+    safe_text = re.sub(r"</notes>", r"<\\/notes>", text, flags=re.IGNORECASE)
+    parts.append(f"<notes>\n{safe_text}\n</notes>")
     return "\n".join(parts)
 
 

@@ -11,22 +11,22 @@ What counts as an action item:
 
 What does not count:
 - General discussion, opinions and observations without an agreed action.
-- Decisions. Ignore them.
+- Decisions and changes of plan (for example "the release date was moved"). Ignore them, unless the notes also name a concrete action that someone has to do.
 
 Rules:
 - Use only information from the notes. Do not add anything.
 - Assignee:
   - if the task is assigned to one person, set "assignee" to that name and "assigned_to_everyone" to false,
-  - if the task is meant for all attendees, set "assignee" to null and "assigned_to_everyone" to true,
+  - set "assigned_to_everyone" to true (and "assignee" to null) only if the notes clearly say that the task is for everyone, for example "everyone", "all of you", "each of us", "vsi", "vsak". Do not infer it from "we" or "us" alone,
   - if the person cannot be determined, set "assignee" to null and "assigned_to_everyone" to false. Never assign tasks yourself.
 - Due date:
   - if a due date is given and can be expressed as a date, set "due_date" to YYYY-MM-DD,
   - convert a relative due date (for example "next Friday") only if <meeting_date> is provided, otherwise keep it only in "due_text",
   - "due_text" holds the original wording of the due date, or null if there is none,
   - if no due date is given, set both fields to null.
-- "note": write a short description only if the task is unclear or undefined (for example the concrete action is missing or the task is unfinished). In all other cases set it to null.
-- If the same task appears more than once, include it only once.
-- Write each task as a short verb phrase.
+- "note": write a short description only if the task itself is unclear or undefined (for example the concrete action is missing or the task is unfinished). A missing assignee or a missing due date is never a reason for a note. In all other cases set it to null.
+- If the same task is mentioned more than once, even with a different due date, include it only once and use the most specific due date.
+- Write each task as a short verb phrase without the assignee's name (for example "Send the report", not "Ana will send the report").
 - Keep the language of the notes.
 - If there are no action items, return an empty list.
 

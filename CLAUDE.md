@@ -24,6 +24,8 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - The prompt is provider-independent: the same prompt is used for Groq and Google AI Studio. Keep it compact, because it costs tokens on every call.
 - The user message wraps the notes in `<notes>...</notes>` and, if the user provided it, the meeting date in `<meeting_date>YYYY-MM-DD</meeting_date>`.
 - Prefer the provider's structured output mode (JSON mode / response schema), and still validate every response with the Pydantic model.
+- Providers live in `backend/app/services/providers/`. Model ids are settings (`GROQ_MODEL`, `GOOGLE_MODEL`). Both use JSON mode and temperature 0. SDK retries are disabled, and a hard total deadline wraps every call.
+- A provider is only used if its API key is set. Never put API keys in code, logs, or error messages.
 - An empty `action_items` list is a valid result and is saved normally.
 - Return an error and save nothing when: the response is not valid JSON, does not match the schema, or the provider returns an error.
 - Use the fallback provider only when the primary provider call fails (API error, rate limit, timeout). Try the fallback once. Do not retry on an invalid or non-matching response.
@@ -98,6 +100,7 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - Write tests for React components with Vitest and React Testing Library.
 - Run the linters and the test suites before finishing and report the result.
 - TDD tests for behaviour that is not implemented yet carry the `pending` marker from `backend/tests/markers.py` (`xfail`, strict). When implementing, remove only the marker. Never change a test to make it pass; change the code. Tests must use the public API (`GET /notes` etc.), not the ORM models, so they stay valid when the implementation changes.
+- The manual evaluation with the real LLM is `cd backend && python -m evals.run`. It is not part of pytest. Never run it without the user asking, because it needs API keys and costs tokens.
 - Backend test command: `cd backend && pytest`
 - Frontend test command: `cd frontend && npm test`
 
@@ -118,6 +121,7 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - `backend/app/schemas/` Pydantic request, response, and LLM output models
 - `backend/tests/` backend tests
 - `backend/migrations/` database migrations
+- `backend/evals/` manual evaluation of the real LLM providers (not part of pytest)
 - `frontend/src/` React application
 - `frontend/src/api/` API calls to the backend
 - `docs/` documentation (`project-description.md`, `deployment.md`, `api-contract.md`)

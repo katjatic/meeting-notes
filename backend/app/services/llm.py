@@ -30,6 +30,10 @@ class ProviderTimeout(ProviderError):
     """The provider call exceeded the hard timeout."""
 
 
+class ProviderRateLimited(ProviderError):
+    """The provider refused the call because a usage limit was reached (HTTP 429)."""
+
+
 # ----------------------------------------------------------------------------
 # Unusable responses: these never trigger the fallback or a retry.
 # ----------------------------------------------------------------------------
@@ -54,9 +58,11 @@ class SchemaMismatchResponse(InvalidLLMResponse):
 def get_llm_providers() -> list[LLMProvider]:
     """FastAPI dependency returning the providers in priority order.
 
-    Tests override it with fake providers. The real providers (Groq, Google AI Studio) are
-    added in the LLM integration phase. Until then no provider is configured, so an
-    extraction fails with a clear error instead of crashing, and request validation still
-    runs first.
+    Tests override it with fake providers. With no API key configured the list is empty,
+    so an extraction fails with a clear error instead of crashing, and request validation
+    still runs first.
     """
-    return []
+    # Imported here because the provider modules import the error types of this module.
+    from app.services.providers.factory import get_configured_providers
+
+    return get_configured_providers()
