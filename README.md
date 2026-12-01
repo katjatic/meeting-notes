@@ -9,7 +9,7 @@ Prerequisites: Python 3.11+ (the command `python3`), Node.js 22.22+ (or 24.15+, 
 ### Configuration
 1. Copy `.env.example` to `.env` in the project root (the folder that contains `backend/` and `frontend/`).
 2. Fill in `GROQ_API_KEY` (primary provider, free key at https://console.groq.com/keys) and `GOOGLE_API_KEY` (fallback, free key at https://aistudio.google.com/apikey). At least one key is needed to extract action items: without any key the app starts, but an extraction returns `502`. With only one key, that provider is used alone. When a provider reports that its usage limit (for example the daily limit) is reached, the other one is used first until the limit is over.
-3. Optionally change `GROQ_MODEL` and `GOOGLE_MODEL`. Model ids change often, so check them in the Groq console and Google AI Studio if a provider returns errors.
+3. You do not have to change anything else. `.env.example` already contains the settings of the models (`GROQ_MODEL=openai/gpt-oss-20b`, `GOOGLE_MODEL=gemini-3.5-flash-lite`, `GROQ_REASONING_EFFORT=low`) and the time limit (`LLM_TIMEOUT_SECONDS=2`). If you delete a line, the same value is used as the default. Change a model only if a provider keeps returning errors: model ids change often and a model can be removed. Then look at the models that exist in the Groq console and in Google AI Studio, put one of them into `.env`, and start the backend again (the settings are read when it starts).
 
 ### Backend (first terminal)
 ```
@@ -130,6 +130,7 @@ Everything below assumes what this is: a demo tool for internal use by a small t
 
 **UI**
 - **Notifications**, for example "You have 1 task overdue" (this needs reliable dates and users).
+- **Check that an imported file is really text.** The import reads the file as text and checks its size and that it is not empty. If a picture or another binary file is chosen anyway (the file dialog normally shows only `.txt` files), it ends up in the field as unreadable characters and can be sent. I would check that the content is text (valid UTF-8, no zero bytes) and refuse the file with a clear message. In the same way, pasting a picture does nothing today, without any hint: I would tell the user that only text can be pasted.
 - **Pagination of the action items.** The page loads and shows all tasks, and the filters and the sort work on that list in the browser. With hundreds of tasks I would load one page at a time (for example 50) and move the filters, the sort and the count to the server, so that "tasks without a date at the end" and the name filter still work across the pages.
 - **Soft delete with undo.** Deleting a task is permanent today. I would move a deleted task to a bin (for example for 30 days) with an "undo", so that a mistake of one person does not lose the task for everybody.
 - **Reassigning a task** to another person.
