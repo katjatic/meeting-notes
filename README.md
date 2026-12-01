@@ -4,7 +4,7 @@ An internal tool that turns raw meeting notes into a list of action items. The u
 
 ## 1. How to run the project
 
-Prerequisites: Python 3.11+, Node.js 20+.
+Prerequisites: Python 3.11+, Node.js 22.22+ (or 24.15+, or 26+).
 
 ### Configuration
 1. Copy `.env.example` to `.env` in the project root.
