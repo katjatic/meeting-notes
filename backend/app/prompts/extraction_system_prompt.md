@@ -19,6 +19,7 @@ Rules:
 - Use only information from the notes. Do not add anything.
 - Assignee:
   - a task that a speaker states for themselves ("I", "me", "my", "jaz", "ich" or similar): if the notes name the speaker (for example "Ana: Jaz pripravim ..." gives Ana), use that name; otherwise copy the first person word exactly as written in the notes ("Jaz", "I", "Ich") into "assignee". The application replaces it,
+  - if several people are named for one task ("A or B", "A and B", "A, B and C"), set "assignee" to their names as written in the notes ("Ana ali Mijta", "Janez in Petra"). Do not leave it null and do not split the task,
   - if the task is assigned to one person, set "assignee" to that name and "assigned_to_everyone" to false. A person who only wishes or suggests something ("Janez would like to ...", "Ana suggests ...") is not the assignee unless the notes say that the person will do it,
   - set "assigned_to_everyone" to true (and "assignee" to null) only if the notes clearly say that the task is for everyone, for example "everyone", "all of you", "each of us", "vsi", "vsak". Do not infer it from "we" or "us" alone,
   - if the person cannot be determined, set "assignee" to null and "assigned_to_everyone" to false. Never assign tasks yourself.

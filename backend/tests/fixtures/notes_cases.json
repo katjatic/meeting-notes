@@ -5,7 +5,7 @@
     "expected": {
       "item_count": "{min, max} bounds for the number of action items",
       "items": "each entry must match at least one returned item",
-      "item_keys": "assignee, assigned_to_everyone, due_date, due_text (exact match, null means null); due_text_contains (substring); due_any_of (matches due_date or due_text)",
+      "item_keys": "assignee, assignee_contains_all (list of names inside the assignee text), assigned_to_everyone, due_date, due_text (exact match, null means null); due_text_contains (substring); due_any_of (matches due_date or due_text)",
       "task_contains_counts": "exactly `count` items whose task contains `text`",
       "no_task_contains": "no item task may contain any of these substrings (case-insensitive)",
       "all_due_dates_null": "no due_date may be invented",
@@ -591,6 +591,71 @@
           {
             "assignee": "Petra",
             "due_date": "2026-12-05"
+          }
+        ]
+      }
+    },
+    {
+      "id": "15_vec_oseb",
+      "description": "Tasks for several people ('A ali B', 'A in B', 'A, B in C'): the assignee names all of them, the task is not split and not left unassigned.",
+      "meeting_date": "2026-12-01",
+      "author": null,
+      "notes": "Ana ali Mijta naj preveri, zakaj ne deluje avtomat za kavo.\\nJanez in Petra pripravita predstavitev do petka.\\nMojca, Luka in Eva obvestijo stranke o prekinitvi.",
+      "canned_llm_response": {
+        "action_items": [
+          {
+            "task": "Preveriti, zakaj ne deluje avtomat za kavo",
+            "assignee": "Ana ali Mijta",
+            "assigned_to_everyone": false,
+            "due_date": null,
+            "due_text": null,
+            "note": null
+          },
+          {
+            "task": "Pripraviti predstavitev",
+            "assignee": "Janez in Petra",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-04",
+            "due_text": "do petka",
+            "note": null
+          },
+          {
+            "task": "Obvestiti stranke o prekinitvi",
+            "assignee": "Mojca, Luka in Eva",
+            "assigned_to_everyone": false,
+            "due_date": null,
+            "due_text": null,
+            "note": null
+          }
+        ]
+      },
+      "expected": {
+        "item_count": {
+          "min": 3,
+          "max": 3
+        },
+        "items": [
+          {
+            "assignee_contains_all": [
+              "Ana",
+              "Mijta"
+            ],
+            "assigned_to_everyone": false
+          },
+          {
+            "assignee_contains_all": [
+              "Janez",
+              "Petra"
+            ],
+            "due_date": "2026-12-04"
+          },
+          {
+            "assignee_contains_all": [
+              "Mojca",
+              "Luka",
+              "Eva"
+            ],
+            "assigned_to_everyone": false
           }
         ]
       }

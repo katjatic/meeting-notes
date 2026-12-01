@@ -28,6 +28,10 @@ def item_matches(entry: dict[str, Any], item: LLMActionItem) -> bool:
     """True if the item satisfies every key of one expected entry."""
     checks = {
         "assignee": lambda value: _same(value, item.assignee),
+        # Several people for one task: the assignee text must name every one of them.
+        "assignee_contains_all": lambda names: all(
+            _contains(name, item.assignee) for name in names
+        ),
         "assigned_to_everyone": lambda value: item.assigned_to_everyone is value,
         "due_date": lambda value: _same(value, _due_date_text(item)),
         "due_text": lambda value: _same(value, item.due_text),

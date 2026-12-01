@@ -92,3 +92,33 @@ def test_review_hints_list_notes_that_need_a_human_look() -> None:
 
     assert len(hints) == 1
     assert "dokumentacijo" in hints[0]
+
+
+# ----------------------------------------------------------------------------
+# Several people for one task
+# ----------------------------------------------------------------------------
+
+
+def test_a_shared_assignee_must_name_every_person() -> None:
+    case = case_by_id("15_vec_oseb")
+    items = items_of(case)
+
+    assert item_matches({"assignee_contains_all": ["Ana", "Mijta"]}, items[0])
+    assert not item_matches({"assignee_contains_all": ["Ana", "Mijta", "Eva"]}, items[0])
+
+
+def test_an_unassigned_task_does_not_satisfy_a_shared_assignee() -> None:
+    case = case_by_id("15_vec_oseb")
+    case["canned_llm_response"]["action_items"][0]["assignee"] = None
+
+    failures = check_expectations(case["expected"], items_of(case))
+
+    assert any("Ana" in failure and "Mijta" in failure for failure in failures)
+
+
+def test_a_split_task_fails_the_item_count() -> None:
+    case = case_by_id("15_vec_oseb")
+    extra = dict(case["canned_llm_response"]["action_items"][0], assignee="Mijta")
+    case["canned_llm_response"]["action_items"].append(extra)
+
+    assert any("action items" in f for f in check_expectations(case["expected"], items_of(case)))
