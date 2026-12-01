@@ -14,7 +14,7 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - The extraction endpoint is `POST /notes/extract`.
 - If the LLM response is invalid or unusable, discard the submission and return an error. Never save partial or bad data.
 - Extracted action items are immutable after creation. Only the `done` status can change.
-- Log the full note text and the raw LLM response for every extraction.
+- Log the full note text and the raw LLM response for every extraction (see the Logging section).
 - Extraction should complete in under 2 seconds. Report when this target is missed.
 
 ## LLM
@@ -28,6 +28,13 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - Use the fallback provider only when the primary provider call fails (API error, rate limit, timeout). Try the fallback once. Do not retry on an invalid or non-matching response.
 - Set an explicit timeout on every LLM call, consistent with the 2 second target.
 - In tests, always mock the LLM. Cover: valid result, empty list, invalid JSON, schema mismatch, provider error with fallback, and both providers failing.
+
+## Logging
+- Logging is set up in `backend/app/logging_config.py` (JSON lines, console and rotating files in `LOG_DIR`). Use the `app` and `extraction` loggers, never `print`.
+- Write exactly one record per extraction attempt with `log_extraction` from `backend/app/services/extraction_logging.py`, on every path, including failures.
+- A record contains the full note text, the meeting date, each provider attempt with its raw response or error (also when the response is invalid), the outcome, duration, and whether the 2 second target was missed.
+- Requests rejected before any LLM call (HTTP 422) use `log_rejected_request`. Log only the reason and the text length, never the text.
+- Never log API keys or other secrets. Logs contain full meeting notes, so `logs/` stays in `.gitignore`.
 
 ## README
 - `README.md` must always be kept up to date. Update it in the same change whenever something it must cover changes.

@@ -3,6 +3,10 @@
 .env.*
 !.env.example
 
+# Logs (contain full meeting notes)
+logs/
+*.log
+
 # Database
 *.db
 *.sqlite

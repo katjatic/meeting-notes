@@ -39,6 +39,9 @@ cd backend && ruff check . && ruff format .
 cd frontend && npm run lint
 ```
 
+### Logs
+Logs are written to the console and to `LOG_DIR` (default `backend/logs/`): `extractions.log` has one JSON record per extraction (full note text and raw LLM response), `app.log` has general events. They contain full meeting notes, so do not share or commit them.
+
 Deployment notes: see `docs/deployment.md`.
 
 ## 2. What I would do differently with a full week
