@@ -4,6 +4,7 @@
 export interface ExtractRequest {
   text: string
   meeting_date?: string | null
+  author?: string | null
 }
 
 export interface ActionItem {
@@ -22,6 +23,7 @@ export interface Note {
   id: number
   text: string
   meeting_date: string | null
+  author: string | null
   created_at: string
   action_items: ActionItem[]
 }

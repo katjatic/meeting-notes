@@ -25,11 +25,12 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.config import get_settings
+from app.services.assignee import resolve_assignee
 from app.services.extraction_logging import EXTRACTION_TARGET_MS
 from app.services.extraction_service import (
-    build_user_message,
     load_system_prompt,
     parse_llm_response,
+    prepare_user_message,
 )
 from app.services.llm import InvalidLLMResponse, LLMProvider, ProviderError, ProviderRateLimited
 from app.services.providers.factory import build_llm_providers
@@ -107,7 +108,9 @@ def _elapsed_ms(started: float) -> int:
 
 def run_case(provider: LLMProvider, case: dict, retries: int = 2) -> RunResult:
     meeting_date = date.fromisoformat(case["meeting_date"]) if case["meeting_date"] else None
-    outcome = call_with_retries(provider, build_user_message(case["notes"], meeting_date), retries)
+    outcome = call_with_retries(
+        provider, prepare_user_message(case["notes"], meeting_date), retries
+    )
 
     if isinstance(outcome.error, ProviderRateLimited):
         failures = [f"rate limited: {outcome.error}"]
@@ -120,7 +123,13 @@ def run_case(provider: LLMProvider, case: dict, retries: int = 2) -> RunResult:
         provider.name, case["id"], outcome.duration_ms, raw_response=outcome.raw_response
     )
     try:
-        items = parse_llm_response(outcome.raw_response).action_items
+        parsed = parse_llm_response(outcome.raw_response).action_items
+        # The assignee as the user sees it (resolved when the response is built).
+        author = case.get("author")
+        items = [
+            item.model_copy(update={"assignee": resolve_assignee(item.assignee, author)})
+            for item in parsed
+        ]
     except InvalidLLMResponse as error:
         result.failures.append(f"unusable response: {type(error).__name__}")
         return result

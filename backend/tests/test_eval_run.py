@@ -77,12 +77,18 @@ def test_main_without_a_configured_provider_explains_what_to_do(
 def test_main_runs_every_case_and_reports_success(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # One fake provider that answers every case correctly, looked up by the notes text.
-    answers = {case["notes"]: case for case in CASES_WITH_LLM_RESPONSE}
+    # Two cases share the same notes (with and without an author). A provider that only sees
+    # the message cannot tell them apart, so keep the first case of each notes text.
+    unique: dict[str, dict] = {}
+    for case in CASES_WITH_LLM_RESPONSE:
+        unique.setdefault(case["notes"], case)
+    cases = list(unique.values())
+    monkeypatch.setattr(run, "CASES_WITH_LLM_RESPONSE", cases)
 
+    # One fake provider that answers every case correctly, recognised by its notes.
     class AnsweringProvider(FakeProvider):
         def complete(self, system_prompt: str, user_message: str) -> str:
-            case = next(case for notes, case in answers.items() if notes in user_message)
+            case = next(case for case in cases if case["notes"] in user_message)
             return llm_response(case["canned_llm_response"]["action_items"])
 
     monkeypatch.setattr(run, "build_llm_providers", lambda _s: [AnsweringProvider("groq")])
@@ -90,9 +96,10 @@ def test_main_runs_every_case_and_reports_success(
     exit_code = run.main(["--runs", "2"])
 
     output = capsys.readouterr().out
+    total = 2 * len(cases)
     assert exit_code == 0
-    assert output.count("PASS") == 2 * len(CASES_WITH_LLM_RESPONSE)
-    assert f"passed {2 * len(CASES_WITH_LLM_RESPONSE)}/{2 * len(CASES_WITH_LLM_RESPONSE)}" in output
+    assert output.count("PASS") == total
+    assert f"passed {total}/{total}" in output
 
 
 # ----------------------------------------------------------------------------

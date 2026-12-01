@@ -2,7 +2,12 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.llm import LLMActionItem, LLMExtraction
-from app.schemas.notes import MAX_NOTE_LENGTH, ActionItemUpdate, ExtractRequest
+from app.schemas.notes import (
+    MAX_AUTHOR_LENGTH,
+    MAX_NOTE_LENGTH,
+    ActionItemUpdate,
+    ExtractRequest,
+)
 
 
 def valid_llm_item(**overrides: object) -> dict:
@@ -107,3 +112,24 @@ def test_llm_item_rejects_unknown_key() -> None:
 def test_llm_extraction_rejects_missing_action_items_key() -> None:
     with pytest.raises(ValidationError):
         LLMExtraction.model_validate({})
+
+
+# ----------------------------------------------------------------------------
+# Author
+# ----------------------------------------------------------------------------
+
+
+def test_author_is_optional_and_stripped() -> None:
+    assert ExtractRequest(text="x").author is None
+    assert ExtractRequest(text="x", author="  Mojca ").author == "Mojca"
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_blank_author_becomes_none(blank: str) -> None:
+    assert ExtractRequest(text="x", author=blank).author is None
+
+
+def test_author_has_a_maximum_length() -> None:
+    assert ExtractRequest(text="x", author="a" * MAX_AUTHOR_LENGTH).author
+    with pytest.raises(ValidationError):
+        ExtractRequest(text="x", author="a" * (MAX_AUTHOR_LENGTH + 1))

@@ -236,3 +236,14 @@ def test_unexpected_error_still_writes_the_log_record(
     (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
     assert record["outcome"] == "internal_error"
     assert record["note_text"] == "Some note text"
+
+
+def test_author_is_part_of_the_log_record(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    configure_llm(working_provider(items=[]))
+
+    extract(client, author="Mojca")
+
+    (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert record["author"] == "Mojca"

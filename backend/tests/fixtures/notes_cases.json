@@ -12,7 +12,8 @@
       "all_notes_null": "every note must be null",
       "notes_null_except_unclear": "note is null unless the task itself is unclear or undefined (an unknown owner is not a reason)",
       "expected_status / llm_called": "for requests rejected before the LLM is called"
-    }
+    },
+    "author": "optional: the person who submits the notes (sent as <author>); missing means no author"
   },
   "cases": [
     {
@@ -384,6 +385,159 @@
           }
         ],
         "notes_null_except_unclear": true
+      }
+    },
+    {
+      "id": "11_jaz_avtor",
+      "description": "The notes say 'jaz' (I) and the author is given, so those tasks belong to the author.",
+      "meeting_date": "2026-12-01",
+      "author": "Mojca",
+      "notes": "Tedenski sync.\nJaz pošljem predlog pogodbe stranki do petka.\nJanez pripravi poročilo o napakah do četrtka.\nJaz bom naslednji teden preverila račune.",
+      "canned_llm_response": {
+        "action_items": [
+          {
+            "task": "Poslati predlog pogodbe stranki",
+            "assignee": "Mojca",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-04",
+            "due_text": "do petka",
+            "note": null
+          },
+          {
+            "task": "Pripraviti poročilo o napakah",
+            "assignee": "Janez",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-03",
+            "due_text": "do četrtka",
+            "note": null
+          },
+          {
+            "task": "Preveriti račune",
+            "assignee": "Mojca",
+            "assigned_to_everyone": false,
+            "due_date": null,
+            "due_text": "naslednji teden",
+            "note": null
+          }
+        ]
+      },
+      "expected": {
+        "item_count": {
+          "min": 3,
+          "max": 3
+        },
+        "items": [
+          {
+            "assignee": "Mojca",
+            "due_date": "2026-12-04"
+          },
+          {
+            "assignee": "Janez",
+            "due_date": "2026-12-03"
+          },
+          {
+            "assignee": "Mojca"
+          }
+        ],
+        "all_notes_null": true
+      }
+    },
+    {
+      "id": "12_jaz_brez_avtorja",
+      "description": "The same notes without an author: 'jaz' cannot be resolved, so the assignee is the label 'Avtor zapisnika'.",
+      "meeting_date": "2026-12-01",
+      "author": null,
+      "notes": "Tedenski sync.\nJaz pošljem predlog pogodbe stranki do petka.\nJanez pripravi poročilo o napakah do četrtka.\nJaz bom naslednji teden preverila račune.",
+      "canned_llm_response": {
+        "action_items": [
+          {
+            "task": "Poslati predlog pogodbe stranki",
+            "assignee": "Avtor zapisnika",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-04",
+            "due_text": "do petka",
+            "note": null
+          },
+          {
+            "task": "Pripraviti poročilo o napakah",
+            "assignee": "Janez",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-03",
+            "due_text": "do četrtka",
+            "note": null
+          },
+          {
+            "task": "Preveriti račune",
+            "assignee": "Avtor zapisnika",
+            "assigned_to_everyone": false,
+            "due_date": null,
+            "due_text": "naslednji teden",
+            "note": null
+          }
+        ]
+      },
+      "expected": {
+        "item_count": {
+          "min": 3,
+          "max": 3
+        },
+        "items": [
+          {
+            "assignee": "Avtor zapisnika",
+            "due_date": "2026-12-04"
+          },
+          {
+            "assignee": "Janez",
+            "due_date": "2026-12-03"
+          },
+          {
+            "assignee": "Avtor zapisnika"
+          }
+        ],
+        "all_notes_null": true
+      }
+    },
+    {
+      "id": "13_datum_v_besedilu",
+      "description": "No meeting date field, but the notes state the date, so relative due dates can be converted.",
+      "meeting_date": null,
+      "author": null,
+      "notes": "Sestanek: pregled sprinta\nDatum: 1. 12. 2026\nAna pošlje poročilo do petka.\nPetra pripravi predstavitev do torka, 8. decembra.",
+      "canned_llm_response": {
+        "action_items": [
+          {
+            "task": "Poslati poročilo",
+            "assignee": "Ana",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-04",
+            "due_text": "do petka",
+            "note": null
+          },
+          {
+            "task": "Pripraviti predstavitev",
+            "assignee": "Petra",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-08",
+            "due_text": "do torka, 8. decembra",
+            "note": null
+          }
+        ]
+      },
+      "expected": {
+        "item_count": {
+          "min": 2,
+          "max": 2
+        },
+        "items": [
+          {
+            "assignee": "Ana",
+            "due_date": "2026-12-04"
+          },
+          {
+            "assignee": "Petra",
+            "due_date": "2026-12-08"
+          }
+        ]
       }
     }
   ]

@@ -22,7 +22,8 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - The system prompt lives in `backend/app/prompts/extraction_system_prompt.md`. Load it from the file; never inline it in code.
 - The prompt output schema, the Pydantic response model, and the frontend types must always match. Change all three together.
 - The prompt is provider-independent: the same prompt is used for Groq and Google AI Studio. Keep it compact, because it costs tokens on every call.
-- The user message wraps the notes in `<notes>...</notes>` and, if the user provided it, the meeting date in `<meeting_date>YYYY-MM-DD</meeting_date>`.
+- The user message wraps the notes in `<notes>...</notes>`. It also contains, when known, `<meeting_date>` (the field, or a labelled date inside the notes) and `<calendar>` (the next 14 days with weekday names, built in code: never let the model work out weekdays). The author is not sent to the model.
+- Action items are saved exactly as the model returned them (audit record). A first person word ("Jaz", "I", "Ich") is only resolved when a response is built (`services/assignee.py`, `services/presentation.py`): it is shown as the author, or as a label such as "Avtor zapisnika" / "Notes author" when the author is unknown. Never write the resolved value to the database.
 - Prefer the provider's structured output mode (JSON mode / response schema), and still validate every response with the Pydantic model.
 - Providers live in `backend/app/services/providers/`. Model ids are settings (`GROQ_MODEL`, `GOOGLE_MODEL`). Both use JSON mode and temperature 0. SDK retries are disabled, and a hard total deadline wraps every call.
 - A provider is only used if its API key is set. Never put API keys in code, logs, or error messages.

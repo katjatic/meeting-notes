@@ -31,3 +31,10 @@ def test_prompt_top_level_key_matches_the_llm_schema() -> None:
 
 def test_prompt_asks_to_keep_the_language_of_the_notes() -> None:
     assert "Keep the language of the notes" in PROMPT_FILE.read_text(encoding="utf-8")
+
+
+def test_prompt_explains_every_tag_of_the_user_message() -> None:
+    prompt = PROMPT_FILE.read_text(encoding="utf-8")
+
+    for tag in ("<notes>", "<meeting_date>", "<calendar>"):
+        assert tag in prompt

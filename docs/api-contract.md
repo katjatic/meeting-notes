@@ -9,10 +9,11 @@ Extract action items from raw meeting notes, save the note and its items, and re
 
 Request body:
 ```json
-{ "text": "raw meeting notes", "meeting_date": "2026-12-01" }
+{ "text": "raw meeting notes", "meeting_date": "2026-12-01", "author": "Mojca" }
 ```
 - `text`: required, whitespace is stripped, 1 to 20,000 characters.
-- `meeting_date`: optional, `YYYY-MM-DD`. Used to convert relative due dates.
+- `meeting_date`: optional, `YYYY-MM-DD`. Used to convert relative due dates ("Friday") into dates. If it is missing, a labelled date line inside the notes (for example `Datum: 1. 12. 2026`, `Date: 2026-12-01`) is used for the conversion instead. The saved `meeting_date` stays what was sent.
+- `author`: optional, up to 100 characters, the person who submits the notes. A blank value counts as no author. The author is not sent to the language model; it is used when a response is built: a task that the speaker states for themselves ("I", "jaz", "ich") is shown with the author as assignee. The stored item keeps exactly what the model returned ("Jaz"); the assignee is only resolved in the responses. Without an author the assignee is a label in the language of that word: "Avtor zapisnika" ("jaz"), "Notes author" ("I", "me"), "Verfasser des Protokolls" ("ich"). If the notes name the speaker ("Ana: Jaz pripravim ..."), that name is used.
 
 Response `201`:
 ```json
@@ -20,6 +21,7 @@ Response `201`:
   "id": 1,
   "text": "raw meeting notes",
   "meeting_date": "2026-12-01",
+  "author": "Mojca",
   "created_at": "2026-12-01T09:00:00Z",
   "action_items": [
     {
@@ -65,6 +67,7 @@ Every error response has the body `{ "detail": "human readable message" }`.
 On every `502` and `504`, nothing is saved: the note and its items are saved in one transaction only after the response is validated.
 
 ## LLM behaviour
+- The dates of the weekdays are worked out by the application, not by the model: it sends the meeting date and a calendar of the following 14 days. The model copies a first person word as written ("Jaz"), and the application replaces it with the author or an author label in the responses (not in the database). The raw response is logged unchanged.
 - The prompt is `backend/app/prompts/extraction_system_prompt.md`. The expected JSON is described by `backend/app/schemas/llm.py`.
 - Each provider call has a hard timeout of 2 seconds (`LLM_TIMEOUT_SECONDS`).
 - The fallback provider (Google AI Studio) is used once, and only when the primary provider (Groq) fails: API error, rate limit, or timeout. An unusable response is never retried and never sent to the fallback.

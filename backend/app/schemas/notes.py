@@ -2,9 +2,10 @@
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 MAX_NOTE_LENGTH = 20_000
+MAX_AUTHOR_LENGTH = 100
 
 
 class ExtractRequest(BaseModel):
@@ -15,6 +16,13 @@ class ExtractRequest(BaseModel):
 
     text: str = Field(min_length=1, max_length=MAX_NOTE_LENGTH)
     meeting_date: date | None = None
+    # Who submits the notes. "I" in the notes then means this person.
+    author: str | None = Field(default=None, max_length=MAX_AUTHOR_LENGTH)
+
+    @field_validator("author")
+    @classmethod
+    def blank_author_means_no_author(cls, author: str | None) -> str | None:
+        return author or None
 
 
 class ActionItemRead(BaseModel):
@@ -41,6 +49,7 @@ class NoteRead(BaseModel):
     id: int
     text: str
     meeting_date: date | None
+    author: str | None
     created_at: datetime
     action_items: list[ActionItemRead]
 

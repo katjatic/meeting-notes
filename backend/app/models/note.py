@@ -19,6 +19,7 @@ class Note(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     text: Mapped[str] = mapped_column(Text)
     meeting_date: Mapped[date | None] = mapped_column(Date)
+    author: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now)
 
     # passive_deletes: the database removes the items itself (ON DELETE CASCADE).

@@ -24,11 +24,13 @@ def create_note_with_items(
     text: str,
     meeting_date: date | None,
     items: Sequence[LLMActionItem],
+    author: str | None = None,
 ) -> Note:
     """Save a note and all its action items in one transaction (all or nothing)."""
     note = Note(
         text=text,
         meeting_date=meeting_date,
+        author=author,
         action_items=[ActionItem(**item.model_dump(), done=False) for item in items],
     )
     try:

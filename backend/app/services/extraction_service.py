@@ -36,6 +36,7 @@ from app.services.llm import (
     ProviderTimeout,
     SchemaMismatchResponse,
 )
+from app.services.meeting_date import build_calendar, find_meeting_date_in_text
 from app.services.notes_repository import create_note_with_items
 
 SYSTEM_PROMPT_FILE = Path(__file__).parents[1] / "prompts" / "extraction_system_prompt.md"
@@ -80,12 +81,24 @@ def build_user_message(text: str, meeting_date: date | None) -> str:
     parts = []
     if meeting_date is not None:
         parts.append(f"<meeting_date>{meeting_date.isoformat()}</meeting_date>")
+        parts.append(f"<calendar>\n{build_calendar(meeting_date)}\n</calendar>")
     # A note containing the closing tag could end the data block early and let the rest of
     # the note act as instructions, so the tag is defused. Only the message changes: the
     # saved and logged text stays the original.
     safe_text = re.sub(r"</notes>", r"<\\/notes>", text, flags=re.IGNORECASE)
     parts.append(f"<notes>\n{safe_text}\n</notes>")
     return "\n".join(parts)
+
+
+def prepare_user_message(text: str, meeting_date: date | None) -> str:
+    """The message for the LLM. Used by the app and by the evaluation, so both match.
+
+    The meeting date field wins. Otherwise a labelled date inside the notes is used for the
+    LLM only; the saved meeting date stays what the user entered. The author is not sent: first
+    person words are resolved when a response is built (services/assignee.py).
+    """
+    date_for_llm = meeting_date or find_meeting_date_in_text(text)
+    return build_user_message(text, date_for_llm)
 
 
 def parse_llm_response(raw_response: str) -> LLMExtraction:
@@ -169,6 +182,7 @@ def extract_and_save(
     providers: Sequence[LLMProvider],
     text: str,
     meeting_date: date | None,
+    author: str | None = None,
 ) -> Note:
     """Extract action items from the note and save the note with them."""
     request_id = new_request_id()
@@ -178,14 +192,15 @@ def extract_and_save(
     item_count = 0
 
     try:
-        user_message = build_user_message(text, meeting_date)
+        user_message = prepare_user_message(text, meeting_date)
         raw_response = call_providers(providers, load_system_prompt(), user_message, attempts)
         if raw_response is None:
             fail_because_providers_failed(attempts)
 
         extraction = read_items(raw_response)
         outcome = ExtractionOutcome.SAVE_FAILED
-        note = create_note_with_items(db, text, meeting_date, extraction.action_items)
+        # The items are saved exactly as the model returned them (audit record).
+        note = create_note_with_items(db, text, meeting_date, extraction.action_items, author)
         outcome, item_count = ExtractionOutcome.SUCCESS, len(extraction.action_items)
         return note
     except ExtractionError as error:
@@ -201,4 +216,5 @@ def extract_and_save(
             outcome=outcome,
             item_count=item_count,
             duration_ms=round((time.perf_counter() - started) * 1000),
+            author=author,
         )

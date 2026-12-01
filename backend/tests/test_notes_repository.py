@@ -202,3 +202,12 @@ def test_marking_done_changes_no_other_field(session_factory: sessionmaker[Sessi
 
         assert item is not None
         assert (item.task, item.assignee, item.due_date, item.due_text, item.note) == snapshot
+
+
+def test_author_is_saved_with_the_note(session_factory: sessionmaker[Session]) -> None:
+    with session_factory() as session:
+        with_author = create_note_with_items(session, "a", None, [], author="Mojca")
+        without_author = create_note_with_items(session, "b", None, [])
+
+        assert with_author.author == "Mojca"
+        assert without_author.author is None
