@@ -17,6 +17,18 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - Log the full note text and the raw LLM response for every extraction.
 - Extraction should complete in under 2 seconds. Report when this target is missed.
 
+## LLM
+- The system prompt lives in `backend/app/prompts/extraction_system_prompt.md`. Load it from the file; never inline it in code.
+- The prompt output schema, the Pydantic response model, and the frontend types must always match. Change all three together.
+- The prompt is provider-independent: the same prompt is used for Groq and Google AI Studio. Keep it compact, because it costs tokens on every call.
+- The user message wraps the notes in `<notes>...</notes>` and, if the user provided it, the meeting date in `<meeting_date>YYYY-MM-DD</meeting_date>`.
+- Prefer the provider's structured output mode (JSON mode / response schema), and still validate every response with the Pydantic model.
+- An empty `action_items` list is a valid result and is saved normally.
+- Return an error and save nothing when: the response is not valid JSON, does not match the schema, or the provider returns an error.
+- Use the fallback provider only when the primary provider call fails (API error, rate limit, timeout). Try the fallback once. Do not retry on an invalid or non-matching response.
+- Set an explicit timeout on every LLM call, consistent with the 2 second target.
+- In tests, always mock the LLM. Cover: valid result, empty list, invalid JSON, schema mismatch, provider error with fallback, and both providers failing.
+
 ## README
 - `README.md` must always be kept up to date. Update it in the same change whenever something it must cover changes.
 - It must contain these four sections:
