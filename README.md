@@ -118,4 +118,15 @@ I am not confident about it, because it is only a basic approach, it is incomple
 With more time I would spend it here, because a wrong date is the first thing a user notices. I would agree with the team which expressions must work, let the model only extract the expression ("by Friday") and resolve it in code with a tested date parser for English, Slovenian and German, compare the date of the model with the date of the code and flag the differences, and test with many more real notes. If a larger test shows that wrong dates are common, I would move the whole resolution into code and keep the model only for what the parser does not know.
 
 ## 4. One thing I deliberately skipped, and why
-To be filled in.
+
+**No automatic retry when the model answers badly.**
+
+Sometimes the answer of the model is broken: it is not valid JSON, or it has the wrong structure. Then the app shows an error and saves nothing. I did not add a retry or a repair, and the backup provider is not used for this case. (The backup is only used when a provider is down, out of quota, or too slow.)
+
+Why I skipped it:
+- A retry would take twice as long, and the goal is 2 seconds.
+- It would use twice the tokens on a free limit.
+- A repaired answer is not what the model really said, and I do not want to save bad data.
+- The failure is logged with the full note and the raw answer, so I can fix the prompt instead of hiding the problem.
+
+The cost: some requests fail that a retry would probably fix. The user can send again with one click, because the text stays in the form. I have not measured how often it happens. That is what I would check first.
