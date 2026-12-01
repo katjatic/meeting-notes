@@ -7,7 +7,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.helpers import extract, list_notes, make_item, working_provider
-from tests.markers import pending
 
 ConfigureLLM = Callable[..., None]
 
@@ -23,7 +22,6 @@ def saved_items(client: TestClient) -> list[dict[str, Any]]:
     return [item for note in list_notes(client) for item in note["action_items"]]
 
 
-@pending
 def test_done_can_be_set_and_cleared(client: TestClient, saved_item: dict[str, Any]):
     url = f"/action-items/{saved_item['id']}"
 
@@ -41,7 +39,6 @@ def test_done_can_be_set_and_cleared(client: TestClient, saved_item: dict[str, A
     assert saved_items(client)[0]["completed_at"] is None
 
 
-@pending
 def test_marking_done_changes_nothing_else(client: TestClient, saved_item: dict[str, Any]):
     response = client.patch(f"/action-items/{saved_item['id']}", json={"done": True})
 
@@ -50,13 +47,11 @@ def test_marking_done_changes_nothing_else(client: TestClient, saved_item: dict[
     assert updated == {**unchanged, "done": True}
 
 
-@pending
 def test_new_item_has_no_completion_time(saved_item: dict[str, Any]):
     assert saved_item["done"] is False
     assert saved_item["completed_at"] is None
 
 
-@pending
 def test_marking_done_again_keeps_the_original_completion_time(
     client: TestClient, saved_item: dict[str, Any]
 ):
@@ -69,7 +64,6 @@ def test_marking_done_again_keeps_the_original_completion_time(
     assert second == first
 
 
-@pending
 def test_unknown_item_returns_404(client: TestClient, saved_item: dict[str, Any]):
     # The route must exist (an existing item can be patched) before 404 means "unknown item".
     assert client.patch(f"/action-items/{saved_item['id']}", json={"done": True}).status_code == 200
@@ -80,7 +74,6 @@ def test_unknown_item_returns_404(client: TestClient, saved_item: dict[str, Any]
     assert isinstance(response.json()["detail"], str)
 
 
-@pending
 @pytest.mark.parametrize(
     "forbidden_field",
     [
@@ -107,7 +100,6 @@ def test_fields_other_than_done_are_rejected_and_nothing_changes(
     assert saved_items(client) == [saved_item]
 
 
-@pending
 @pytest.mark.parametrize("body", [{}, {"done": "maybe"}, {"done": None}], ids=str)
 def test_invalid_body_is_rejected(client: TestClient, saved_item: dict[str, Any], body: Any):
     response = client.patch(f"/action-items/{saved_item['id']}", json=body)
@@ -116,7 +108,6 @@ def test_invalid_body_is_rejected(client: TestClient, saved_item: dict[str, Any]
     assert saved_items(client) == [saved_item]
 
 
-@pending
 @pytest.mark.parametrize("method", ["put", "delete"])
 def test_items_cannot_be_replaced_or_deleted(
     client: TestClient, saved_item: dict[str, Any], method: str

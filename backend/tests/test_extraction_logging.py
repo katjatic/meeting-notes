@@ -12,11 +12,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.logging_config import APP_LOGGER_NAME, EXTRACTION_LOGGER_NAME
-from app.services import extraction_logging
+from app.main import app
+from app.services import extraction_logging, extraction_service
 from app.services.llm import ProviderError, ProviderTimeout
+from app.services.notes_repository import NoteSaveError
 from tests.fakes import FakeProvider
 from tests.helpers import extract, llm_response, make_item, working_provider
-from tests.markers import pending
 
 ConfigureLLM = Callable[..., None]
 
@@ -35,7 +36,6 @@ def records_of(caplog: pytest.LogCaptureFixture, logger_name: str) -> list[dict[
     ]
 
 
-@pending
 def test_successful_extraction_logs_full_text_and_raw_response(
     client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
 ):
@@ -55,7 +55,6 @@ def test_successful_extraction_logs_full_text_and_raw_response(
     assert record["request_id"]
 
 
-@pending
 def test_very_long_note_text_is_logged_in_full(
     client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
 ):
@@ -68,7 +67,6 @@ def test_very_long_note_text_is_logged_in_full(
     assert record["note_text"] == note_text.strip()
 
 
-@pending
 def test_invalid_json_is_logged_with_the_raw_response(
     client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
 ):
@@ -82,7 +80,6 @@ def test_invalid_json_is_logged_with_the_raw_response(
     assert record["attempts"][0]["raw_response"] == raw
 
 
-@pending
 def test_schema_mismatch_is_logged_with_the_raw_response(
     client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
 ):
@@ -96,7 +93,6 @@ def test_schema_mismatch_is_logged_with_the_raw_response(
     assert record["attempts"][0]["raw_response"] == raw
 
 
-@pending
 def test_fallback_logs_both_attempts_in_one_record(
     client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
 ):
@@ -116,7 +112,6 @@ def test_fallback_logs_both_attempts_in_one_record(
     assert (second["provider"], second["raw_response"], second["error"]) == ("google", raw, None)
 
 
-@pending
 def test_provider_error_is_logged_as_an_error(
     client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
 ):
@@ -135,7 +130,6 @@ def test_provider_error_is_logged_as_an_error(
     ]
 
 
-@pending
 def test_timeout_is_logged_with_its_own_outcome(
     client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
 ):
@@ -150,7 +144,6 @@ def test_timeout_is_logged_with_its_own_outcome(
     assert record["outcome"] == "timeout"
 
 
-@pending
 def test_each_extraction_writes_exactly_one_record_with_its_own_request_id(
     client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
 ):
@@ -164,7 +157,6 @@ def test_each_extraction_writes_exactly_one_record_with_its_own_request_id(
     assert (first["note_text"], second["note_text"]) == ("first", "second")
 
 
-@pending
 def test_slow_extraction_is_reported_as_a_missed_target(
     client: TestClient,
     configure_llm: ConfigureLLM,
@@ -185,7 +177,6 @@ def test_slow_extraction_is_reported_as_a_missed_target(
     ]
 
 
-@pending
 def test_rejected_request_is_logged_without_the_text_and_is_not_an_extraction(
     client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
 ):
@@ -201,3 +192,47 @@ def test_rejected_request_is_logged_without_the_text_and_is_not_an_extraction(
     assert record["reason"]
     assert "CONFIDENTIAL" not in str(record)
     assert "CONFIDENTIAL" not in caplog.text
+
+
+# ----------------------------------------------------------------------------
+# Failures after the LLM answered, and unexpected errors
+# ----------------------------------------------------------------------------
+
+
+def test_database_failure_returns_500_and_is_logged(
+    client: TestClient,
+    configure_llm: ConfigureLLM,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    def failing_save(*_args: Any, **_kwargs: Any) -> None:
+        raise NoteSaveError("The note and its action items could not be saved")
+
+    monkeypatch.setattr(extraction_service, "create_note_with_items", failing_save)
+    configure_llm(working_provider())
+
+    response = extract(client)
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "The note and its action items could not be saved"}
+    (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert record["outcome"] == "save_failed"
+    assert record["attempts"][0]["raw_response"] is not None
+
+
+def test_unexpected_error_still_writes_the_log_record(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    class BrokenProvider(FakeProvider):
+        def complete(self, system_prompt: str, user_message: str) -> str:
+            raise RuntimeError("bug in a provider")
+
+    configure_llm(BrokenProvider("groq"))
+    lenient_client = TestClient(app, raise_server_exceptions=False)
+
+    response = lenient_client.post("/notes/extract", json={"text": "Some note text"})
+
+    assert response.status_code == 500
+    (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert record["outcome"] == "internal_error"
+    assert record["note_text"] == "Some note text"

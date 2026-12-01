@@ -54,7 +54,9 @@ class SchemaMismatchResponse(InvalidLLMResponse):
 def get_llm_providers() -> list[LLMProvider]:
     """FastAPI dependency returning the providers in priority order.
 
-    Tests override it with fake providers. The real providers are added in the
-    LLM integration phase.
+    Tests override it with fake providers. The real providers (Groq, Google AI Studio) are
+    added in the LLM integration phase. Until then no provider is configured, so an
+    extraction fails with a clear error instead of crashing, and request validation still
+    runs first.
     """
-    raise NotImplementedError("Real LLM providers are not implemented yet")
+    return []

@@ -14,7 +14,6 @@ from app.services.llm import ProviderError, ProviderTimeout
 from tests.cases import CASES_WITH_LLM_RESPONSE, REJECTED_CASES
 from tests.fakes import FakeProvider
 from tests.helpers import extract, list_notes, llm_response, make_item, working_provider
-from tests.markers import pending
 
 ConfigureLLM = Callable[..., None]
 
@@ -46,7 +45,6 @@ SCHEMA_MISMATCH_RESPONSES = {
 # ----------------------------------------------------------------------------
 
 
-@pending
 def test_valid_response_is_saved_and_returned(client: TestClient, configure_llm: ConfigureLLM):
     configure_llm(working_provider())
 
@@ -65,7 +63,6 @@ def test_valid_response_is_saved_and_returned(client: TestClient, configure_llm:
     assert list_notes(client) == [body]
 
 
-@pending
 def test_meeting_date_is_optional(client: TestClient, configure_llm: ConfigureLLM):
     configure_llm(working_provider())
 
@@ -75,7 +72,6 @@ def test_meeting_date_is_optional(client: TestClient, configure_llm: ConfigureLL
     assert response.json()["meeting_date"] is None
 
 
-@pending
 def test_empty_action_item_list_is_a_valid_result(client: TestClient, configure_llm: ConfigureLLM):
     configure_llm(working_provider(items=[]))
 
@@ -86,7 +82,6 @@ def test_empty_action_item_list_is_a_valid_result(client: TestClient, configure_
     assert len(list_notes(client)) == 1
 
 
-@pending
 def test_several_items_are_saved_in_order(client: TestClient, configure_llm: ConfigureLLM):
     tasks = ["First task", "Second task", "Third task"]
     configure_llm(working_provider(items=[make_item(task=task) for task in tasks]))
@@ -96,7 +91,6 @@ def test_several_items_are_saved_in_order(client: TestClient, configure_llm: Con
     assert [item["task"] for item in response.json()["action_items"]] == tasks
 
 
-@pending
 @pytest.mark.parametrize("case", CASES_WITH_LLM_RESPONSE, ids=lambda case: case["id"])
 def test_test_notes_are_saved_as_the_llm_returned_them(
     client: TestClient, configure_llm: ConfigureLLM, case: dict[str, Any]
@@ -120,7 +114,6 @@ def test_test_notes_are_saved_as_the_llm_returned_them(
 # ----------------------------------------------------------------------------
 
 
-@pending
 def test_system_prompt_is_loaded_from_the_prompt_file(
     client: TestClient, configure_llm: ConfigureLLM
 ):
@@ -133,7 +126,6 @@ def test_system_prompt_is_loaded_from_the_prompt_file(
     assert system_prompt.strip() == SYSTEM_PROMPT_FILE.read_text(encoding="utf-8").strip()
 
 
-@pending
 def test_user_message_wraps_notes_and_meeting_date(client: TestClient, configure_llm: ConfigureLLM):
     provider = working_provider()
     configure_llm(provider)
@@ -148,7 +140,6 @@ def test_user_message_wraps_notes_and_meeting_date(client: TestClient, configure
     assert "<meeting_date>2026-12-01</meeting_date>" in user_message
 
 
-@pending
 def test_user_message_has_no_meeting_date_when_none_is_given(
     client: TestClient, configure_llm: ConfigureLLM
 ):
@@ -166,7 +157,6 @@ def test_user_message_has_no_meeting_date_when_none_is_given(
 # ----------------------------------------------------------------------------
 
 
-@pending
 @pytest.mark.parametrize("text", ["", "   ", "\n\t "])
 def test_empty_text_is_rejected_without_calling_the_llm(
     client: TestClient, configure_llm: ConfigureLLM, text: str
@@ -182,7 +172,6 @@ def test_empty_text_is_rejected_without_calling_the_llm(
     assert list_notes(client) == []
 
 
-@pending
 @pytest.mark.parametrize("case", REJECTED_CASES, ids=lambda case: case["id"])
 def test_rejected_test_notes_do_not_reach_the_llm(
     client: TestClient, configure_llm: ConfigureLLM, case: dict[str, Any]
@@ -196,7 +185,6 @@ def test_rejected_test_notes_do_not_reach_the_llm(
     assert provider.call_count == 0
 
 
-@pending
 def test_too_long_text_is_rejected(client: TestClient, configure_llm: ConfigureLLM):
     provider = working_provider()
     configure_llm(provider)
@@ -208,14 +196,12 @@ def test_too_long_text_is_rejected(client: TestClient, configure_llm: ConfigureL
     assert list_notes(client) == []
 
 
-@pending
 def test_text_of_maximum_length_is_accepted(client: TestClient, configure_llm: ConfigureLLM):
     configure_llm(working_provider(items=[]))
 
     assert extract(client, text="a" * MAX_NOTE_LENGTH).status_code == 201
 
 
-@pending
 @pytest.mark.parametrize("bad_date", ["not a date", "2026-13-40", "01.12.2026"])
 def test_invalid_meeting_date_is_rejected(
     client: TestClient, configure_llm: ConfigureLLM, bad_date: str
@@ -234,7 +220,6 @@ def test_invalid_meeting_date_is_rejected(
 # ----------------------------------------------------------------------------
 
 
-@pending
 @pytest.mark.parametrize("raw", INVALID_JSON_RESPONSES.values(), ids=INVALID_JSON_RESPONSES)
 def test_invalid_json_returns_502_and_saves_nothing(
     client: TestClient, configure_llm: ConfigureLLM, raw: str
@@ -248,7 +233,6 @@ def test_invalid_json_returns_502_and_saves_nothing(
     assert list_notes(client) == []
 
 
-@pending
 @pytest.mark.parametrize("raw", SCHEMA_MISMATCH_RESPONSES.values(), ids=SCHEMA_MISMATCH_RESPONSES)
 def test_schema_mismatch_returns_502_and_saves_nothing(
     client: TestClient, configure_llm: ConfigureLLM, raw: str
@@ -262,7 +246,6 @@ def test_schema_mismatch_returns_502_and_saves_nothing(
     assert list_notes(client) == []
 
 
-@pending
 def test_unusable_response_is_not_retried_and_not_sent_to_the_fallback(
     client: TestClient, configure_llm: ConfigureLLM
 ):
@@ -277,7 +260,6 @@ def test_unusable_response_is_not_retried_and_not_sent_to_the_fallback(
     assert fallback.call_count == 0
 
 
-@pending
 def test_error_message_does_not_expose_the_raw_llm_response(
     client: TestClient, configure_llm: ConfigureLLM
 ):
@@ -295,7 +277,6 @@ def test_error_message_does_not_expose_the_raw_llm_response(
 # ----------------------------------------------------------------------------
 
 
-@pending
 def test_fallback_is_not_called_when_the_primary_succeeds(
     client: TestClient, configure_llm: ConfigureLLM
 ):
@@ -313,7 +294,6 @@ def test_fallback_is_not_called_when_the_primary_succeeds(
     [ProviderError("rate limit"), ProviderTimeout("2 seconds exceeded")],
     ids=["provider_error", "timeout"],
 )
-@pending
 def test_fallback_is_used_once_when_the_primary_fails(
     client: TestClient, configure_llm: ConfigureLLM, primary_error: ProviderError
 ):
@@ -330,7 +310,6 @@ def test_fallback_is_used_once_when_the_primary_fails(
     assert len(list_notes(client)) == 1
 
 
-@pending
 def test_both_providers_failing_returns_502_and_saves_nothing(
     client: TestClient, configure_llm: ConfigureLLM
 ):
@@ -347,7 +326,6 @@ def test_both_providers_failing_returns_502_and_saves_nothing(
     assert list_notes(client) == []
 
 
-@pending
 def test_all_providers_timing_out_returns_504_and_saves_nothing(
     client: TestClient, configure_llm: ConfigureLLM
 ):
@@ -363,7 +341,6 @@ def test_all_providers_timing_out_returns_504_and_saves_nothing(
     assert list_notes(client) == []
 
 
-@pending
 def test_timeout_followed_by_another_provider_error_returns_502(
     client: TestClient, configure_llm: ConfigureLLM
 ):
@@ -375,7 +352,6 @@ def test_timeout_followed_by_another_provider_error_returns_502(
     assert extract(client).status_code == 502
 
 
-@pending
 def test_unusable_response_from_the_fallback_returns_502(
     client: TestClient, configure_llm: ConfigureLLM
 ):
@@ -387,4 +363,41 @@ def test_unusable_response_from_the_fallback_returns_502(
     response = extract(client)
 
     assert response.status_code == 502
+    assert list_notes(client) == []
+
+
+# ----------------------------------------------------------------------------
+# Shape of the 422 message
+# ----------------------------------------------------------------------------
+
+
+def test_validation_message_names_the_field_and_does_not_echo_the_input(client: TestClient):
+    secret = "SECRET-INPUT"
+    response = client.post("/notes/extract", json={"text": 123, "meeting_date": secret})
+
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert isinstance(detail, str)
+    assert "text" in detail
+    assert secret not in detail
+
+
+def test_malformed_json_body_returns_422(client: TestClient):
+    response = client.post(
+        "/notes/extract", content="{not json", headers={"Content-Type": "application/json"}
+    )
+
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], str)
+
+
+def test_no_configured_provider_returns_502_and_saves_nothing(
+    client: TestClient, configure_llm: ConfigureLLM
+):
+    configure_llm()
+
+    response = extract(client)
+
+    assert response.status_code == 502
+    assert isinstance(response.json()["detail"], str)
     assert list_notes(client) == []

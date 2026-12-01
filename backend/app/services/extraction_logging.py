@@ -31,6 +31,10 @@ class ExtractionOutcome(StrEnum):
     SCHEMA_MISMATCH = "schema_mismatch"
     PROVIDER_ERROR = "provider_error"
     TIMEOUT = "timeout"
+    # The LLM answered correctly but the database save failed.
+    SAVE_FAILED = "save_failed"
+    # An unexpected bug. Logged so that even this path leaves a record with the note text.
+    INTERNAL_ERROR = "internal_error"
 
 
 @dataclass(frozen=True)
@@ -41,6 +45,7 @@ class ProviderAttempt:
     duration_ms: int
     raw_response: str | None = None
     error: str | None = None
+    timed_out: bool = False
 
 
 def new_request_id() -> str:

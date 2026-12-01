@@ -5,12 +5,10 @@ from collections.abc import Callable
 from fastapi.testclient import TestClient
 
 from tests.helpers import extract, list_notes, make_item, working_provider
-from tests.markers import pending
 
 ConfigureLLM = Callable[..., None]
 
 
-@pending
 def test_no_notes_returns_an_empty_list(client: TestClient):
     response = client.get("/notes")
 
@@ -18,7 +16,6 @@ def test_no_notes_returns_an_empty_list(client: TestClient):
     assert response.json() == []
 
 
-@pending
 def test_notes_are_returned_newest_first_with_their_items(
     client: TestClient, configure_llm: ConfigureLLM
 ):
@@ -34,7 +31,6 @@ def test_notes_are_returned_newest_first_with_their_items(
     assert notes[1]["action_items"][0]["task"] == "First note task"
 
 
-@pending
 def test_note_without_action_items_is_listed(client: TestClient, configure_llm: ConfigureLLM):
     configure_llm(working_provider(items=[]))
     extract(client, text="nothing to do")

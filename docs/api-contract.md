@@ -60,6 +60,7 @@ Every error response has the body `{ "detail": "human readable message" }`.
 | 422 | Invalid request: empty or too long `text`, invalid `meeting_date`, extra fields in `PATCH` |
 | 502 | The LLM response is unusable (not valid JSON, schema mismatch), or the providers failed |
 | 504 | Every provider call that was attempted timed out |
+| 500 | The language model answered, but saving to the database failed (nothing is saved), or an unexpected error |
 
 On every `502` and `504`, nothing is saved: the note and its items are saved in one transaction only after the response is validated.
 
