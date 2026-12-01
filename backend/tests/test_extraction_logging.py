@@ -1,0 +1,203 @@
+"""The extraction service must write exactly one log record per extraction attempt.
+
+The record format itself is tested in test_logging_setup.py. These tests check that the
+service writes it on every path, including failures (see CLAUDE.md, Logging).
+"""
+
+import logging
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.logging_config import APP_LOGGER_NAME, EXTRACTION_LOGGER_NAME
+from app.services import extraction_logging
+from app.services.llm import ProviderError, ProviderTimeout
+from tests.fakes import FakeProvider
+from tests.helpers import extract, llm_response, make_item, working_provider
+from tests.markers import pending
+
+ConfigureLLM = Callable[..., None]
+
+
+@pytest.fixture(autouse=True)
+def capture_logs(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger=EXTRACTION_LOGGER_NAME)
+    caplog.set_level(logging.INFO, logger=APP_LOGGER_NAME)
+
+
+def records_of(caplog: pytest.LogCaptureFixture, logger_name: str) -> list[dict[str, Any]]:
+    return [
+        record.data  # type: ignore[attr-defined]
+        for record in caplog.records
+        if record.name == logger_name and hasattr(record, "data")
+    ]
+
+
+@pending
+def test_successful_extraction_logs_full_text_and_raw_response(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    raw = llm_response([make_item()])
+    configure_llm(FakeProvider("groq", response=raw))
+    note_text = "Sestanek.\nAna pošlje poročilo do petka.\nŠumniki: č, š, ž."
+
+    extract(client, text=note_text, meeting_date="2026-12-01")
+
+    (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert record["outcome"] == "success"
+    assert record["note_text"] == note_text
+    assert record["meeting_date"] == "2026-12-01"
+    assert record["item_count"] == 1
+    assert record["attempts"][0]["provider"] == "groq"
+    assert record["attempts"][0]["raw_response"] == raw
+    assert record["request_id"]
+
+
+@pending
+def test_very_long_note_text_is_logged_in_full(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    configure_llm(working_provider(items=[]))
+    note_text = "word " * 3000
+
+    extract(client, text=note_text)
+
+    (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert record["note_text"] == note_text.strip()
+
+
+@pending
+def test_invalid_json_is_logged_with_the_raw_response(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    raw = '{"action_items": [oops'
+    configure_llm(FakeProvider("groq", response=raw))
+
+    extract(client)
+
+    (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert record["outcome"] == "invalid_json"
+    assert record["attempts"][0]["raw_response"] == raw
+
+
+@pending
+def test_schema_mismatch_is_logged_with_the_raw_response(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    raw = llm_response([make_item(due_date="05.12.2026")])
+    configure_llm(FakeProvider("groq", response=raw))
+
+    extract(client)
+
+    (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert record["outcome"] == "schema_mismatch"
+    assert record["attempts"][0]["raw_response"] == raw
+
+
+@pending
+def test_fallback_logs_both_attempts_in_one_record(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    raw = llm_response([make_item()])
+    configure_llm(
+        FakeProvider("groq", error=ProviderError("rate limit")),
+        FakeProvider("google", response=raw),
+    )
+
+    extract(client)
+
+    (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    first, second = record["attempts"]
+    assert record["outcome"] == "success"
+    assert (first["provider"], first["raw_response"]) == ("groq", None)
+    assert "rate limit" in first["error"]
+    assert (second["provider"], second["raw_response"], second["error"]) == ("google", raw, None)
+
+
+@pending
+def test_provider_error_is_logged_as_an_error(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    configure_llm(
+        FakeProvider("groq", error=ProviderError("down")),
+        FakeProvider("google", error=ProviderError("also down")),
+    )
+
+    extract(client)
+
+    (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert record["outcome"] == "provider_error"
+    assert [attempt["error"] for attempt in record["attempts"]] == ["down", "also down"]
+    assert [r.levelno for r in caplog.records if r.name == EXTRACTION_LOGGER_NAME] == [
+        logging.ERROR
+    ]
+
+
+@pending
+def test_timeout_is_logged_with_its_own_outcome(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    configure_llm(
+        FakeProvider("groq", error=ProviderTimeout("slow")),
+        FakeProvider("google", error=ProviderTimeout("slow")),
+    )
+
+    extract(client)
+
+    (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert record["outcome"] == "timeout"
+
+
+@pending
+def test_each_extraction_writes_exactly_one_record_with_its_own_request_id(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    configure_llm(working_provider(items=[]))
+
+    extract(client, text="first")
+    extract(client, text="second")
+
+    first, second = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert first["request_id"] != second["request_id"]
+    assert (first["note_text"], second["note_text"]) == ("first", "second")
+
+
+@pending
+def test_slow_extraction_is_reported_as_a_missed_target(
+    client: TestClient,
+    configure_llm: ConfigureLLM,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # A target of 0 ms makes any extraction "slow" without sleeping for 2 seconds in a test.
+    monkeypatch.setattr(extraction_logging, "EXTRACTION_TARGET_MS", 0)
+    configure_llm(FakeProvider("groq", response=llm_response([]), delay_seconds=0.01))
+
+    extract(client)
+
+    (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert record["target_missed"] is True
+    assert record["duration_ms"] > 0
+    assert [r.levelno for r in caplog.records if r.name == EXTRACTION_LOGGER_NAME] == [
+        logging.WARNING
+    ]
+
+
+@pending
+def test_rejected_request_is_logged_without_the_text_and_is_not_an_extraction(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    provider = working_provider()
+    configure_llm(provider)
+    secret_text = "x" * 20_001 + " CONFIDENTIAL"
+
+    extract(client, text=secret_text)
+
+    assert records_of(caplog, EXTRACTION_LOGGER_NAME) == []
+    (record,) = records_of(caplog, APP_LOGGER_NAME)
+    assert record["text_length"] == len(secret_text)
+    assert record["reason"]
+    assert "CONFIDENTIAL" not in str(record)
+    assert "CONFIDENTIAL" not in caplog.text

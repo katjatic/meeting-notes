@@ -11,8 +11,9 @@ class Base(DeclarativeBase):
     """Base class for all ORM models."""
 
 
-def create_database_engine(database_path: str) -> Engine:
-    engine = create_engine(f"sqlite:///{database_path}")
+def create_database_engine(database_path: str, **engine_options: Any) -> Engine:
+    """Create a SQLite engine. Extra options (for example a StaticPool in tests) are passed on."""
+    engine = create_engine(f"sqlite:///{database_path}", **engine_options)
 
     # SQLite ignores foreign keys unless enabled on every new connection.
     @event.listens_for(engine, "connect")

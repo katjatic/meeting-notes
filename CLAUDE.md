@@ -97,6 +97,7 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - Write tests for new backend logic with `pytest`. Use FastAPI's `TestClient` for endpoints.
 - Write tests for React components with Vitest and React Testing Library.
 - Run the linters and the test suites before finishing and report the result.
+- TDD tests for behaviour that is not implemented yet carry the `pending` marker from `backend/tests/markers.py` (`xfail`, strict). When implementing, remove only the marker. Never change a test to make it pass; change the code. Tests must use the public API (`GET /notes` etc.), not the ORM models, so they stay valid when the implementation changes.
 - Backend test command: `cd backend && pytest`
 - Frontend test command: `cd frontend && npm test`
 
