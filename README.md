@@ -105,7 +105,17 @@ Everything below assumes what this is: a demo tool for internal use by a small t
 - **Editing the other fields** of a task (text, due date). Extracted tasks are currently an audit record of what the model produced, so I would keep the original value of the model next to the edited one.
 
 ## 3. One decision I am not fully confident about
-To be filled in.
+
+**How the dates are calculated.** In my own tests the language models were unreliable with dates: weekdays, "next week" and "the 14th" are exactly where they went wrong, and the answer changed from run to run. This is a known weakness of language models, so I do not leave the arithmetic to the model. The application works out the dates and the model only reads them. With every request it sends the reference date (the meeting date, a labelled date inside the notes, or today), a calendar of the next 32 days with weekday names in English, Slovenian and German, and a small dictionary of phrases ("before next week", "by the end of the month") with their dates. Before this, real notes got no dates at all, or invented ones. In my tests with the Google model "by Friday" and "the 14th" are now found, and the words of the notes a date comes from are kept with it (in the tooltip and in the details), so a wrong date can be spotted. I could not check the last changes with the Groq model, because it had reached its daily limit.
+
+I am not confident about it, because it is only a basic approach, it is incomplete, and it can still give wrong results:
+- Only the phrases in the dictionary are covered. "In two weeks", "next Friday" against "this Friday", "the Monday after next", "end of the quarter" or a holiday are still left to the model.
+- The small Groq model still gets some weekdays wrong by a day (for example "by Thursday" and "do ponedeljka" came out as the Friday), and the Google model picked the wrong week for "do srede" in a few runs.
+- The calendar and the dictionary make every request longer, which costs tokens (see section 2) and matters with the free limits.
+- Several rules are my guesses: the week runs from Monday to Sunday, a bare "next week" is the Monday of next week, and when no date is entered, the date of the server is used (time zones are ignored).
+- It works for three languages only, and I can check it against 14 test notes only, so I do not know the real error rate.
+
+With more time I would spend it here, because a wrong date is the first thing a user notices. I would agree with the team which expressions must work, let the model only extract the expression ("by Friday") and resolve it in code with a tested date parser for English, Slovenian and German, compare the date of the model with the date of the code and flag the differences, and test with many more real notes. If a larger test shows that wrong dates are common, I would move the whole resolution into code and keep the model only for what the parser does not know.
 
 ## 4. One thing I deliberately skipped, and why
 To be filled in.
