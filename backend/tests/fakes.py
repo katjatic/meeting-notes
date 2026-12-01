@@ -32,3 +32,16 @@ class FakeProvider:
     @property
     def call_count(self) -> int:
         return len(self.calls)
+
+
+class FakeClock:
+    """A clock the test moves by hand, so cooldowns can be tested without waiting."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds

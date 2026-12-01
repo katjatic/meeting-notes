@@ -279,3 +279,123 @@ def test_providers_use_the_configured_model_and_timeout() -> None:
 
     assert provider.model == "my-model"  # type: ignore[attr-defined]
     assert provider.timeout_seconds == 1.5  # type: ignore[attr-defined]
+
+
+# ----------------------------------------------------------------------------
+# The wait of a rate limit
+# ----------------------------------------------------------------------------
+
+
+def groq_rate_limit(message: str, headers: dict[str, str] | None = None) -> groq.RateLimitError:
+    response = httpx.Response(429, request=REQUEST, headers=headers or {})
+    return groq.RateLimitError(message, response=response, body=None)
+
+
+def test_groq_reads_the_wait_from_the_retry_after_header() -> None:
+    error = groq_rate_limit("limit", headers={"retry-after": "120"})
+
+    with pytest.raises(ProviderRateLimited) as raised:
+        groq_provider(FakeGroqClient(error=error)).complete("s", "u")
+
+    assert raised.value.retry_after_seconds == 120
+
+
+def test_groq_prefers_the_header_over_the_message() -> None:
+    error = groq_rate_limit("Please try again in 5m52s.", headers={"retry-after": "30"})
+
+    with pytest.raises(ProviderRateLimited) as raised:
+        groq_provider(FakeGroqClient(error=error)).complete("s", "u")
+
+    assert raised.value.retry_after_seconds == 30
+
+
+def test_groq_falls_back_to_the_message_without_a_header() -> None:
+    error = groq_rate_limit("Rate limit reached. Please try again in 5m52.08s. Need more?")
+
+    with pytest.raises(ProviderRateLimited) as raised:
+        groq_provider(FakeGroqClient(error=error)).complete("s", "u")
+
+    assert raised.value.retry_after_seconds == pytest.approx(352.08)
+
+
+def test_a_rate_limit_without_any_wait_has_none() -> None:
+    with pytest.raises(ProviderRateLimited) as raised:
+        groq_provider(FakeGroqClient(error=groq_rate_limit("limit"))).complete("s", "u")
+
+    assert raised.value.retry_after_seconds is None
+
+
+def test_google_reads_the_wait_from_the_message() -> None:
+    error = google_errors.APIError(
+        429, {"error": {"message": "Quota exceeded. Please retry in 38.2s."}}
+    )
+
+    with pytest.raises(ProviderRateLimited) as raised:
+        google_provider(FakeGoogleClient(error=error)).complete("s", "u")
+
+    assert raised.value.retry_after_seconds == pytest.approx(38.2)
+
+
+def test_the_api_key_is_removed_from_a_rate_limit_message_too() -> None:
+    error = groq_rate_limit(f"limit for key {API_KEY}")
+
+    with pytest.raises(ProviderRateLimited) as raised:
+        groq_provider(FakeGroqClient(error=error)).complete("s", "u")
+
+    assert API_KEY not in str(raised.value)
+
+
+# ----------------------------------------------------------------------------
+# Groq rate limit headers (as seen in a real 429, 2026-12-01)
+# ----------------------------------------------------------------------------
+
+REAL_HEADERS = {
+    "x-ratelimit-reset-requests": "3h17m16.8s",  # the daily REQUEST limit, hours away
+    "x-ratelimit-reset-tokens": "18.87s",  # the per-minute token bucket
+}
+
+
+def wait_of(error: groq.RateLimitError) -> float | None:
+    with pytest.raises(ProviderRateLimited) as raised:
+        groq_provider(FakeGroqClient(error=error)).complete("s", "u")
+    return raised.value.retry_after_seconds
+
+
+def test_a_token_limit_ignores_the_reset_headers_and_uses_retry_after() -> None:
+    message = "Limit reached on tokens per day (TPD). Please try again in 4m59.808s."
+    error = groq_rate_limit(message, headers={"retry-after": "300", **REAL_HEADERS})
+
+    assert wait_of(error) == 300
+
+
+def test_a_token_limit_without_a_hint_does_not_borrow_the_request_reset() -> None:
+    # Using x-ratelimit-reset-requests here would mean 3h17m although the token limit
+    # ends much sooner. No answer is better than a wrong one: the default cooldown applies.
+    error = groq_rate_limit("Limit reached on tokens per day (TPD).", headers=REAL_HEADERS)
+
+    assert wait_of(error) is None
+
+
+def test_a_token_limit_per_minute_does_not_use_the_token_reset_header_either() -> None:
+    error = groq_rate_limit("Limit reached on tokens per minute (TPM).", headers=REAL_HEADERS)
+
+    assert wait_of(error) is None
+
+
+@pytest.mark.parametrize("code", ["RPD", "RPM"])
+def test_a_request_limit_uses_the_request_reset_header_as_the_last_resort(code: str) -> None:
+    error = groq_rate_limit(f"Limit reached on requests ({code}).", headers=REAL_HEADERS)
+
+    assert wait_of(error) == pytest.approx(3 * 3600 + 17 * 60 + 16.8)
+
+
+def test_a_request_limit_prefers_retry_after_and_the_message() -> None:
+    with_header = groq_rate_limit(
+        "Limit reached on requests (RPD).", headers={"retry-after": "90", **REAL_HEADERS}
+    )
+    with_message = groq_rate_limit(
+        "Limit reached on requests (RPM). Please try again in 7s.", headers=REAL_HEADERS
+    )
+
+    assert wait_of(with_header) == 90
+    assert wait_of(with_message) == 7

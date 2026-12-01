@@ -26,6 +26,7 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - Action items are saved exactly as the model returned them (audit record). A first person word ("Jaz", "I", "Ich") is only resolved when a response is built (`services/assignee.py`, `services/presentation.py`): it is shown as the author, or as a label such as "Avtor zapisnika" / "Notes author" when the author is unknown. Never write the resolved value to the database.
 - Prefer the provider's structured output mode (JSON mode / response schema), and still validate every response with the Pydantic model.
 - Providers live in `backend/app/services/providers/`. Model ids are settings (`GROQ_MODEL`, `GOOGLE_MODEL`). Both use JSON mode and temperature 0. SDK retries are disabled, and a hard total deadline wraps every call.
+- A provider that reports a usage limit (429) goes on a cooldown (`services/provider_health.py`) for the time it asked, and the other provider is primary meanwhile. Timeouts and server errors do not start a cooldown. Tests must use a fresh `ProviderHealth` with a fake clock (the `provider_health` fixture), never the shared instance.
 - A provider is only used if its API key is set. Never put API keys in code, logs, or error messages.
 - An empty `action_items` list is a valid result and is saved normally.
 - Return an error and save nothing when: the response is not valid JSON, does not match the schema, or the provider returns an error.

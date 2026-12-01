@@ -1,7 +1,10 @@
+import re
+
 import groq
 import httpx
 
 from app.services.providers.base import MAX_OUTPUT_TOKENS, SDKProvider
+from app.services.providers.retry_after import parse_duration_seconds
 
 
 class GroqProvider(SDKProvider):
@@ -46,3 +49,24 @@ class GroqProvider(SDKProvider):
 
     def _is_rate_limit(self, error: Exception) -> bool:
         return isinstance(error, groq.RateLimitError)
+
+    def _retry_after_seconds(self, error: Exception) -> float | None:
+        """When the limit that refused the call ends.
+
+        Order: the `retry-after` header (the standard), the text of the message, and only for
+        a limit on the number of requests (RPD, RPM) the `x-ratelimit-reset-requests` header.
+        The reset headers must not be used for token limits: `x-ratelimit-reset-requests`
+        is the reset of the daily request limit (hours, even when a token limit is hit) and
+        `x-ratelimit-reset-tokens` is the per-minute token bucket, not the daily one.
+        """
+        headers = error.response.headers if isinstance(error, groq.APIStatusError) else {}
+        try:
+            return float(headers.get("retry-after", ""))
+        except ValueError:
+            pass
+        from_message = super()._retry_after_seconds(error)
+        if from_message is not None:
+            return from_message
+        if re.search(r"\((?:RPD|RPM)\)", str(error)):
+            return parse_duration_seconds(headers.get("x-ratelimit-reset-requests", ""))
+        return None

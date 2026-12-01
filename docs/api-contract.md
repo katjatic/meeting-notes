@@ -70,6 +70,7 @@ On every `502` and `504`, nothing is saved: the note and its items are saved in 
 - The dates of the weekdays are worked out by the application, not by the model: it sends the meeting date and a calendar of the following 14 days. The model copies a first person word as written ("Jaz"), and the application replaces it with the author or an author label in the responses (not in the database). The raw response is logged unchanged.
 - The prompt is `backend/app/prompts/extraction_system_prompt.md`. The expected JSON is described by `backend/app/schemas/llm.py`.
 - Each provider call has a hard timeout of 2 seconds (`LLM_TIMEOUT_SECONDS`).
-- The fallback provider (Google AI Studio) is used once, and only when the primary provider (Groq) fails: API error, rate limit, or timeout. An unusable response is never retried and never sent to the fallback.
+- The fallback provider (Google AI Studio) is used once, and only when the primary provider (Groq) fails: API error, rate limit, or timeout.
+- A provider that answers with a usage limit (HTTP 429, for example the daily token limit) is skipped by the next requests for as long as it asked (the `retry-after` header or the text of the error; default 60 seconds, at most 1 hour), so the other provider is primary meanwhile. After that time the configured order applies again. If every provider is limited they are all still tried, in the configured order. The state is kept in memory only. Other failures (timeouts, server errors) do not start a cooldown. An unusable response is never retried and never sent to the fallback.
 - With a fallback the total time can exceed the 2 second extraction target. This is logged as `target_missed`.
 - Every extraction attempt writes one log record (see CLAUDE.md, Logging).

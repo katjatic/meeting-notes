@@ -31,7 +31,14 @@ class ProviderTimeout(ProviderError):
 
 
 class ProviderRateLimited(ProviderError):
-    """The provider refused the call because a usage limit was reached (HTTP 429)."""
+    """The provider refused the call because a usage limit was reached (HTTP 429).
+
+    `retry_after_seconds` is how long the provider asked us to wait, if it said so.
+    """
+
+    def __init__(self, message: str, retry_after_seconds: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
 
 
 # ----------------------------------------------------------------------------

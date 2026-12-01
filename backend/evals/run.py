@@ -17,7 +17,6 @@ the terminal, never written to a file.
 """
 
 import argparse
-import re
 import statistics
 import sys
 import time
@@ -34,6 +33,7 @@ from app.services.extraction_service import (
 )
 from app.services.llm import InvalidLLMResponse, LLMProvider, ProviderError, ProviderRateLimited
 from app.services.providers.factory import build_llm_providers
+from app.services.providers.retry_after import parse_retry_after_seconds
 from evals.checks import check_expectations, review_hints
 from tests.cases import CASES_WITH_LLM_RESPONSE
 
@@ -69,10 +69,11 @@ class RunResult:
 
 def seconds_to_wait(error: ProviderRateLimited) -> float:
     """The wait the provider asks for ("try again in 8.6s" or "in 340ms"), with a cap."""
-    match = re.search(r"try again in ([\d.]+)\s*(ms|s)\b", str(error))
-    if match is None:
+    seconds = error.retry_after_seconds
+    if seconds is None:
+        seconds = parse_retry_after_seconds(str(error))
+    if seconds is None:
         return DEFAULT_RATE_LIMIT_WAIT_SECONDS
-    seconds = float(match.group(1)) / (1000 if match.group(2) == "ms" else 1)
     return min(seconds + 0.5, MAX_RATE_LIMIT_WAIT_SECONDS)
 
 

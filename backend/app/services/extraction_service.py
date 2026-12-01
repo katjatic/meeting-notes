@@ -33,11 +33,13 @@ from app.services.llm import (
     InvalidLLMResponse,
     LLMProvider,
     ProviderError,
+    ProviderRateLimited,
     ProviderTimeout,
     SchemaMismatchResponse,
 )
 from app.services.meeting_date import build_calendar, find_meeting_date_in_text
 from app.services.notes_repository import create_note_with_items
+from app.services.provider_health import ProviderHealth
 
 SYSTEM_PROMPT_FILE = Path(__file__).parents[1] / "prompts" / "extraction_system_prompt.md"
 
@@ -135,6 +137,7 @@ def read_items(raw_response: str) -> LLMExtraction:
 
 def call_providers(
     providers: Sequence[LLMProvider],
+    health: ProviderHealth,
     system_prompt: str,
     user_message: str,
     attempts: list[ProviderAttempt],
@@ -149,6 +152,8 @@ def call_providers(
         try:
             raw_response = provider.complete(system_prompt, user_message)
         except ProviderError as error:
+            if isinstance(error, ProviderRateLimited):
+                health.mark_rate_limited(provider.name, error.retry_after_seconds)
             duration_ms = round((time.perf_counter() - started) * 1000)
             attempts.append(
                 ProviderAttempt(
@@ -161,6 +166,7 @@ def call_providers(
             continue
         duration_ms = round((time.perf_counter() - started) * 1000)
         attempts.append(ProviderAttempt(provider.name, duration_ms, raw_response=raw_response))
+        health.mark_available(provider.name)
         return raw_response
     return None
 
@@ -180,6 +186,7 @@ def fail_because_providers_failed(attempts: list[ProviderAttempt]) -> NoReturn:
 def extract_and_save(
     db: Session,
     providers: Sequence[LLMProvider],
+    health: ProviderHealth,
     text: str,
     meeting_date: date | None,
     author: str | None = None,
@@ -188,12 +195,15 @@ def extract_and_save(
     request_id = new_request_id()
     started = time.perf_counter()
     attempts: list[ProviderAttempt] = []
+    in_cooldown: list[str] = []
     outcome = ExtractionOutcome.INTERNAL_ERROR
     item_count = 0
 
     try:
         user_message = prepare_user_message(text, meeting_date)
-        raw_response = call_providers(providers, load_system_prompt(), user_message, attempts)
+        # A provider that hit a usage limit recently is tried last: the other one is primary.
+        ordered, in_cooldown = health.order(providers)
+        raw_response = call_providers(ordered, health, load_system_prompt(), user_message, attempts)
         if raw_response is None:
             fail_because_providers_failed(attempts)
 
@@ -217,4 +227,5 @@ def extract_and_save(
             item_count=item_count,
             duration_ms=round((time.perf_counter() - started) * 1000),
             author=author,
+            providers_in_cooldown=in_cooldown,
         )

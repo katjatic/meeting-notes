@@ -2,6 +2,7 @@ from collections.abc import Callable
 
 from app.services.llm import ProviderError, ProviderRateLimited, ProviderTimeout
 from app.services.providers.deadline import run_with_deadline
+from app.services.providers.retry_after import parse_retry_after_seconds
 
 # Long enough for many action items, short enough to never matter for latency.
 MAX_OUTPUT_TOKENS = 4096
@@ -34,7 +35,7 @@ class SDKProvider:
             if self._is_timeout(error):
                 raise ProviderTimeout(message) from error
             if self._is_rate_limit(error):
-                raise ProviderRateLimited(message) from error
+                raise ProviderRateLimited(message, self._retry_after_seconds(error)) from error
             raise ProviderError(message) from error
 
     def _request(self, system_prompt: str, user_message: str) -> str:
@@ -45,6 +46,9 @@ class SDKProvider:
 
     def _is_rate_limit(self, error: Exception) -> bool:
         return False
+
+    def _retry_after_seconds(self, error: Exception) -> float | None:
+        return parse_retry_after_seconds(str(error))
 
     def _describe(self, error: Exception) -> str:
         # The message is logged, so make sure the API key can never end up in it.

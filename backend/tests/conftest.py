@@ -9,7 +9,8 @@ import app.models  # noqa: F401  (registers the ORM models on Base.metadata)
 from app.database import Base, create_database_engine, get_db
 from app.main import app
 from app.services.llm import get_llm_providers
-from tests.fakes import FakeProvider
+from app.services.provider_health import ProviderHealth, get_provider_health
+from tests.fakes import FakeClock, FakeProvider
 from tests.helpers import working_provider
 
 
@@ -40,8 +41,21 @@ def configure_llm(llm_providers: list[FakeProvider]) -> Callable[..., None]:
 
 
 @pytest.fixture
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def provider_health(clock: FakeClock) -> ProviderHealth:
+    """Fresh for every test: a cooldown must never leak from one test into the next."""
+    return ProviderHealth(clock=clock)
+
+
+@pytest.fixture
 def client(
-    session_factory: sessionmaker[Session], llm_providers: list[FakeProvider]
+    session_factory: sessionmaker[Session],
+    llm_providers: list[FakeProvider],
+    provider_health: ProviderHealth,
 ) -> Iterator[TestClient]:
     def override_get_db() -> Iterator[Session]:
         session = session_factory()
@@ -52,5 +66,6 @@ def client(
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_llm_providers] = lambda: llm_providers
+    app.dependency_overrides[get_provider_health] = lambda: provider_health
     yield TestClient(app)
     app.dependency_overrides.clear()

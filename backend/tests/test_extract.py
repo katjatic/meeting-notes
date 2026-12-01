@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.schemas.notes import MAX_NOTE_LENGTH
-from app.services.llm import ProviderError, ProviderTimeout
+from app.services.llm import ProviderError, ProviderRateLimited, ProviderTimeout
 from tests.cases import CASES_WITH_LLM_RESPONSE, REJECTED_CASES
 from tests.fakes import FakeProvider
 from tests.helpers import extract, list_notes, llm_response, make_item, working_provider
@@ -673,3 +673,148 @@ def test_the_log_and_the_database_both_keep_the_model_output(
     (record,) = [r.data for r in caplog.records if hasattr(r, "data") and r.name == "extraction"]
     assert '"assignee":"Jaz"' in record["attempts"][0]["raw_response"]
     assert stored_assignees(session_factory) == ["Jaz"]
+
+
+# ----------------------------------------------------------------------------
+# A provider that hit its usage limit: the other one becomes primary
+# ----------------------------------------------------------------------------
+
+
+def limited(message: str = "daily limit", retry_after: float | None = 300) -> ProviderRateLimited:
+    return ProviderRateLimited(message, retry_after_seconds=retry_after)
+
+
+def groq_limited_and_google_working() -> tuple[FakeProvider, FakeProvider]:
+    return FakeProvider("groq", error=limited()), working_provider("google")
+
+
+def test_after_a_rate_limit_the_next_requests_go_to_the_other_provider_first(
+    client: TestClient, configure_llm: ConfigureLLM
+):
+    groq, google = groq_limited_and_google_working()
+    configure_llm(groq, google)
+
+    first = extract(client)
+    second = extract(client)
+    third = extract(client)
+
+    assert [first.status_code, second.status_code, third.status_code] == [201, 201, 201]
+    assert groq.call_count == 1  # only the first request found out about the limit
+    assert google.call_count == 3
+
+
+def test_the_primary_provider_returns_when_its_cooldown_is_over(
+    client: TestClient, configure_llm: ConfigureLLM, clock
+):
+    groq = FakeProvider("groq", error=limited(retry_after=300))
+    google = working_provider("google")
+    configure_llm(groq, google)
+    extract(client)
+    assert groq.call_count == 1
+
+    clock.advance(301)
+    groq.error = None
+    groq.response = llm_response([make_item(task="From groq")])
+    response = extract(client)
+
+    assert groq.call_count == 2
+    assert response.json()["action_items"][0]["task"] == "From groq"
+    assert google.call_count == 1  # not needed any more
+
+
+def test_the_cooldown_follows_the_wait_the_provider_asked_for(
+    client: TestClient, configure_llm: ConfigureLLM, clock
+):
+    groq = FakeProvider("groq", error=limited(retry_after=30))
+    configure_llm(groq, working_provider("google"))
+    extract(client)
+
+    clock.advance(20)
+    extract(client)
+    assert groq.call_count == 1  # still cooling down
+
+    clock.advance(11)
+    extract(client)
+    assert groq.call_count == 2  # asked again after 31 seconds
+
+
+def test_without_a_stated_wait_the_provider_is_skipped_for_a_default_time(
+    client: TestClient, configure_llm: ConfigureLLM, clock
+):
+    groq = FakeProvider("groq", error=limited(retry_after=None))
+    configure_llm(groq, working_provider("google"))
+    extract(client)
+
+    clock.advance(30)
+    extract(client)
+    assert groq.call_count == 1
+
+    clock.advance(31)
+    extract(client)
+    assert groq.call_count == 2
+
+
+def test_when_every_provider_is_limited_they_are_still_tried_and_the_error_is_clear(
+    client: TestClient, configure_llm: ConfigureLLM
+):
+    groq = FakeProvider("groq", error=limited())
+    google = FakeProvider("google", error=limited("quota"))
+    configure_llm(groq, google)
+
+    first = extract(client)
+    second = extract(client)
+
+    assert first.status_code == second.status_code == 502
+    assert (groq.call_count, google.call_count) == (2, 2)  # tried again as a last resort
+    assert list_notes(client) == []
+
+
+def test_a_provider_that_recovers_early_is_primary_again_after_one_success(
+    client: TestClient, configure_llm: ConfigureLLM
+):
+    groq = FakeProvider("groq", error=limited(retry_after=3000))
+    google = FakeProvider("google", error=limited("quota"))
+    configure_llm(groq, google)
+    assert extract(client).status_code == 502  # both are limited now
+
+    # The limit of groq was lifted before the announced time.
+    groq.error, groq.response = None, llm_response([make_item()])
+    assert extract(client).status_code == 201  # all cooling down: tried in the original order
+    assert extract(client).status_code == 201  # the success ended the cooldown of groq
+
+    assert groq.call_count == 3
+    assert google.call_count == 1  # only the first request needed it
+
+
+@pytest.mark.parametrize(
+    "error",
+    [ProviderError("server error"), ProviderTimeout("slow")],
+    ids=["provider_error", "timeout"],
+)
+def test_other_failures_do_not_start_a_cooldown(
+    client: TestClient, configure_llm: ConfigureLLM, error: ProviderError
+):
+    groq = FakeProvider("groq", error=error)
+    google = working_provider("google")
+    configure_llm(groq, google)
+
+    extract(client)
+    extract(client)
+
+    assert groq.call_count == 2  # tried first both times
+
+
+def test_the_log_names_the_providers_that_were_cooling_down(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    import logging
+
+    caplog.set_level(logging.INFO, logger="extraction")
+    configure_llm(*groq_limited_and_google_working())
+    extract(client)
+    extract(client)
+
+    records = [r.data for r in caplog.records if hasattr(r, "data") and r.name == "extraction"]
+    assert records[0]["providers_in_cooldown"] == []
+    assert records[1]["providers_in_cooldown"] == ["groq"]
+    assert [a["provider"] for a in records[1]["attempts"]] == ["google"]

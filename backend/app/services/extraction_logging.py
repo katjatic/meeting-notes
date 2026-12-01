@@ -61,6 +61,7 @@ def log_extraction(
     item_count: int,
     duration_ms: int,
     author: str | None = None,
+    providers_in_cooldown: list[str] | None = None,
 ) -> None:
     """Write the single log record for one extraction attempt."""
     target_missed = duration_ms > EXTRACTION_TARGET_MS
@@ -70,6 +71,8 @@ def log_extraction(
         "note_text": note_text,
         "meeting_date": meeting_date.isoformat() if meeting_date else None,
         "author": author,
+        # Providers that were put last because they had hit a usage limit earlier.
+        "providers_in_cooldown": providers_in_cooldown or [],
         "attempts": [asdict(attempt) for attempt in attempts],
         "item_count": item_count,
         "duration_ms": duration_ms,

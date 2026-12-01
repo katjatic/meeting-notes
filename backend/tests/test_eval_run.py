@@ -215,3 +215,8 @@ def test_error_duration_does_not_include_the_waiting_for_a_rate_limit(
 
     assert "provider error" in result.failures[0]
     assert 10 <= result.duration_ms < 200
+
+
+def test_the_evaluation_uses_the_wait_the_provider_stated() -> None:
+    assert run.seconds_to_wait(ProviderRateLimited("limit", retry_after_seconds=7)) == 7.5
+    assert run.seconds_to_wait(ProviderRateLimited("limit", retry_after_seconds=500)) == 30

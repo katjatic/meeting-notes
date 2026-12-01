@@ -8,7 +8,7 @@ Prerequisites: Python 3.11+, Node.js 22.22+ (or 24.15+, or 26+).
 
 ### Configuration
 1. Copy `.env.example` to `.env` in the project root.
-2. Fill in `GROQ_API_KEY` (primary provider) and `GOOGLE_API_KEY` (fallback). Without any key the app starts, but an extraction returns `502`. With only one key, that provider is used alone.
+2. Fill in `GROQ_API_KEY` (primary provider) and `GOOGLE_API_KEY` (fallback). Without any key the app starts, but an extraction returns `502`. With only one key, that provider is used alone. When a provider reports that its usage limit (for example the daily limit) is reached, the other one is used first until the limit is over.
 3. Optionally change `GROQ_MODEL` and `GOOGLE_MODEL`. Model ids change often, so check them in the Groq console and Google AI Studio if a provider returns errors.
 
 ### Backend
