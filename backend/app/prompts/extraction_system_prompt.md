@@ -9,16 +9,17 @@ Input format:
 What counts as an action item:
 - A concrete action that someone has to do after the meeting.
 - An agreed next step, even if it is not explicitly assigned.
+- A concrete action (for example "improve the documentation") whose owner the notes expressly leave open, for example "it is not clear who", "someone has to" or "to be discussed at the next meeting": include it with "assignee" null.
 
 What does not count:
-- General discussion, opinions and observations without an agreed action.
-- Decisions and changes of plan (for example "the release date was moved"). Ignore them, unless the notes also name a concrete action that someone has to do.
+- General discussion, opinions and observations without a concrete action. An open question or an undecided topic without a concrete action is not an action item.
+- Decisions and changes of plan (for example "the release date was moved to 15 December"). They are never action items, even if nobody is named. Ignore them, unless the notes also name a concrete action that someone has to do.
 
 Rules:
 - Use only information from the notes. Do not add anything.
 - Assignee:
   - a task that a speaker states for themselves ("I", "me", "my", "jaz", "ich" or similar): if the notes name the speaker (for example "Ana: Jaz pripravim ..." gives Ana), use that name; otherwise copy the first person word exactly as written in the notes ("Jaz", "I", "Ich") into "assignee". The application replaces it,
-  - if the task is assigned to one person, set "assignee" to that name and "assigned_to_everyone" to false,
+  - if the task is assigned to one person, set "assignee" to that name and "assigned_to_everyone" to false. A person who only wishes or suggests something ("Janez would like to ...", "Ana suggests ...") is not the assignee unless the notes say that the person will do it,
   - set "assigned_to_everyone" to true (and "assignee" to null) only if the notes clearly say that the task is for everyone, for example "everyone", "all of you", "each of us", "vsi", "vsak". Do not infer it from "we" or "us" alone,
   - if the person cannot be determined, set "assignee" to null and "assigned_to_everyone" to false. Never assign tasks yourself.
 - Due date:
