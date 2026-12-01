@@ -16,103 +16,231 @@ beforeEach(() => {
   vi.resetAllMocks()
 })
 
-describe('loading the saved notes', () => {
-  it('shows a loading message and then the notes', async () => {
-    mockedList.mockResolvedValue([makeNote({ meeting_date: '2026-12-01' })])
-    render(<App />)
+const goToList = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole('tab', { name: 'Action items' }))
 
-    expect(screen.getByText(/loading notes/i)).toBeInTheDocument()
+const doneButton = (task: string, pressed?: boolean) =>
+  screen.getByRole('button', { name: `Done: ${task}`, pressed })
 
-    expect(await screen.findByRole('heading', { name: 'Meeting 1 Dec 2026' })).toBeInTheDocument()
-    expect(screen.queryByText(/loading notes/i)).not.toBeInTheDocument()
-  })
-
-  it('invites the user to add the first note when there are none', async () => {
+describe('the two tabs', () => {
+  it('starts on the form for new notes', async () => {
     mockedList.mockResolvedValue([])
     render(<App />)
 
-    expect(await screen.findByText(/no notes yet/i)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'New notes' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Notes')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Action items' })).toBeInTheDocument()
+    await waitFor(() => expect(mockedList).toHaveBeenCalled())
   })
 
-  it('shows why loading failed and can try again', async () => {
-    mockedList.mockRejectedValueOnce(new ApiError('Cannot reach the server. Is the backend running?', null))
-    mockedList.mockResolvedValueOnce([makeNote({ meeting_date: '2026-12-01' })])
+  it('shows the table of action items on the second tab', async () => {
+    mockedList.mockResolvedValue([makeNote({ action_items: [makeItem({ task: 'Send the report' })] })])
     const user = userEvent.setup()
     render(<App />)
 
+    await goToList(user)
+
+    expect(await screen.findByRole('table')).toBeInTheDocument()
+    expect(doneButton('Send the report')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Notes')).not.toBeInTheDocument()
+  })
+})
+
+describe('loading the saved notes', () => {
+  it('shows a loading message and then the tasks', async () => {
+    mockedList.mockResolvedValue([makeNote({ action_items: [makeItem({ task: 'Send the report' })] })])
+    const user = userEvent.setup()
+    render(<App />)
+    await goToList(user)
+
+    expect(await screen.findByRole('table')).toBeInTheDocument()
+    expect(screen.queryByText(/loading action items/i)).not.toBeInTheDocument()
+  })
+
+  it('invites the user to add notes when there are no tasks yet', async () => {
+    mockedList.mockResolvedValue([])
+    const user = userEvent.setup()
+    render(<App />)
+    await goToList(user)
+
+    expect(await screen.findByText(/no action items yet/i)).toBeInTheDocument()
+  })
+
+  it('shows why loading failed and can try again', async () => {
+    mockedList.mockRejectedValueOnce(
+      new ApiError('Cannot reach the server. Is the backend running?', null),
+    )
+    mockedList.mockResolvedValueOnce([
+      makeNote({ action_items: [makeItem({ task: 'Send the report' })] }),
+    ])
+    const user = userEvent.setup()
+    render(<App />)
+    await goToList(user)
+
     expect(await screen.findByRole('alert')).toHaveTextContent(/cannot reach the server/i)
-    expect(screen.queryByText(/no notes yet/i)).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /try again/i }))
 
-    expect(await screen.findByRole('heading', { name: 'Meeting 1 Dec 2026' })).toBeInTheDocument()
+    expect(await screen.findByRole('table')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
 
 describe('adding notes', () => {
-  it('puts a new note at the top of the list', async () => {
-    mockedList.mockResolvedValue([makeNote({ meeting_date: '2026-11-24', action_items: [] })])
+  async function submitNotes(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText('Notes'), 'Ana sends the report')
+    // With a date, so that the warning about the missing date does not get in the way.
+    await user.type(screen.getByLabelText(/meeting date/i), '2026-12-01')
+    await user.click(screen.getByRole('button', { name: /extract action items/i }))
+  }
+
+  it('switches to the list and says how many tasks were found', async () => {
+    mockedList.mockResolvedValue([])
     mockedExtract.mockResolvedValue(
-      makeNote({
-        meeting_date: '2026-12-01',
-        action_items: [makeItem({ task: 'Send the report' })],
-      }),
+      makeNote({ action_items: [makeItem({ task: 'Send the report' }), makeItem({ task: 'Fix the bug' })] }),
     )
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByRole('heading', { name: 'Meeting 24 Nov 2026' })
 
-    await user.type(screen.getByLabelText('Notes'), 'Ana sends the report')
-    await user.click(screen.getByRole('button', { name: /extract action items/i }))
+    await submitNotes(user)
 
-    await screen.findByLabelText('Send the report')
-    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Meeting 1 Dec 2026', 'Meeting 24 Nov 2026'])
+    expect(await screen.findByText('Added 2 action items.')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Action items' })).toHaveAttribute('aria-selected', 'true')
+    expect(doneButton('Send the report')).toBeInTheDocument()
+    expect(doneButton('Fix the bug')).toBeInTheDocument()
   })
 
-  it('keeps the old notes when a new one fails', async () => {
-    mockedList.mockResolvedValue([makeNote({ meeting_date: '2026-11-24' })])
-    mockedExtract.mockRejectedValue(new ApiError('The language model is currently unavailable. Try again.', 502))
+  it('uses the singular for one task', async () => {
+    mockedList.mockResolvedValue([])
+    mockedExtract.mockResolvedValue(makeNote({ action_items: [makeItem()] }))
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByRole('heading', { name: 'Meeting 24 Nov 2026' })
 
-    await user.type(screen.getByLabelText('Notes'), 'Something')
+    await submitNotes(user)
+
+    expect(await screen.findByText('Added 1 action item.')).toBeInTheDocument()
+  })
+
+  it('says so when no tasks were found', async () => {
+    mockedList.mockResolvedValue([])
+    mockedExtract.mockResolvedValue(makeNote({ action_items: [] }))
+    const user = userEvent.setup()
+    render(<App />)
+
+    await submitNotes(user)
+
+    expect(await screen.findByText(/no action items were found in these notes/i)).toBeInTheDocument()
+  })
+
+  it('removes the message when the user goes back to the form', async () => {
+    mockedList.mockResolvedValue([])
+    mockedExtract.mockResolvedValue(makeNote({ action_items: [makeItem()] }))
+    const user = userEvent.setup()
+    render(<App />)
+    await submitNotes(user)
+    await screen.findByText('Added 1 action item.')
+
+    await user.click(screen.getByRole('tab', { name: 'New notes' }))
+    await goToList(user)
+
+    expect(screen.queryByText('Added 1 action item.')).not.toBeInTheDocument()
+  })
+
+  it('asks about the missing date first and sends nothing until it is answered', async () => {
+    mockedList.mockResolvedValue([])
+    mockedExtract.mockResolvedValue(makeNote({ action_items: [makeItem({ task: 'Send the report' })] }))
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(screen.getByLabelText('Notes'), 'Ana sends the report by Friday')
+
     await user.click(screen.getByRole('button', { name: /extract action items/i }))
 
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(mockedExtract).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: /send anyway/i }))
+
+    expect(await screen.findByText('Added 1 action item.')).toBeInTheDocument()
+    expect(mockedExtract).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays on the form and keeps the text when extraction fails', async () => {
+    mockedList.mockResolvedValue([])
+    mockedExtract.mockRejectedValue(
+      new ApiError('The language model is currently unavailable. Try again.', 502),
+    )
+    const user = userEvent.setup()
+    render(<App />)
+
+    await submitNotes(user)
+
     expect(await screen.findByRole('alert')).toHaveTextContent(/currently unavailable/i)
-    expect(screen.getByRole('heading', { name: 'Meeting 24 Nov 2026' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'New notes' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Notes')).toHaveValue('Ana sends the report')
+  })
+
+  it('shows the new tasks together with the old ones', async () => {
+    mockedList.mockResolvedValue([
+      makeNote({ action_items: [makeItem({ task: 'Old task' })] }),
+    ])
+    mockedExtract.mockResolvedValue(makeNote({ action_items: [makeItem({ task: 'New task' })] }))
+    const user = userEvent.setup()
+    render(<App />)
+    await waitFor(() => expect(mockedList).toHaveBeenCalled())
+
+    await submitNotes(user)
+
+    expect(await screen.findByRole('button', { name: 'Done: New task' })).toBeInTheDocument()
+    expect(doneButton('Old task')).toBeInTheDocument()
   })
 })
 
 describe('marking tasks done', () => {
-  it('updates the task from the answer of the server', async () => {
-    const item = makeItem({ task: 'Send the report' })
+  const setupWithOneTask = async (overrides = {}) => {
+    const item = makeItem({ task: 'Send the report', ...overrides })
     mockedList.mockResolvedValue([makeNote({ action_items: [item] })])
-    mockedSetDone.mockResolvedValue({ ...item, done: true, completed_at: '2026-12-02T10:15:00Z' })
     const user = userEvent.setup()
     render(<App />)
+    await goToList(user)
+    // The table is absent when the only task is already completed (hidden by default),
+    // so wait for the toolbar, which is there as soon as the list has loaded.
+    await screen.findByRole('checkbox', { name: /show completed/i })
+    return { item, user }
+  }
 
-    await user.click(await screen.findByLabelText('Send the report'))
+  it('saves the change and then hides the completed task', async () => {
+    const { item, user } = await setupWithOneTask()
+    mockedSetDone.mockResolvedValue({ ...item, done: true, completed_at: '2026-12-02T10:15:00Z' })
+
+    await user.click(doneButton('Send the report'))
 
     expect(mockedSetDone).toHaveBeenCalledWith(item.id, true)
-    await waitFor(() => expect(screen.getByLabelText('Send the report')).toBeChecked())
-    expect(screen.getByText(/^Done 2 Dec 2026/)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Done: Send the report' })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByText(/no action items match the filters/i)).toBeInTheDocument()
   })
 
-  it('can mark the task as not done again', async () => {
-    const item = makeItem({ task: 'Send the report', done: true, completed_at: '2026-12-02T10:15:00Z' })
-    mockedList.mockResolvedValue([makeNote({ action_items: [item] })])
-    mockedSetDone.mockResolvedValue({ ...item, done: false, completed_at: null })
-    const user = userEvent.setup()
-    render(<App />)
+  it('shows the completed task again with "Show completed", marked as done', async () => {
+    const { item, user } = await setupWithOneTask()
+    mockedSetDone.mockResolvedValue({ ...item, done: true, completed_at: '2026-12-02T10:15:00Z' })
+    await user.click(doneButton('Send the report'))
+    await screen.findByText(/no action items match the filters/i)
 
-    await user.click(await screen.findByLabelText('Send the report'))
+    await user.click(screen.getByRole('checkbox', { name: /show completed/i }))
+
+    expect(doneButton('Send the report', true)).toBeInTheDocument()
+  })
+
+  it('can mark a completed task as not done again', async () => {
+    const { item, user } = await setupWithOneTask({ done: true, completed_at: '2026-12-02T10:15:00Z' })
+    await user.click(screen.getByRole('checkbox', { name: /show completed/i }))
+    mockedSetDone.mockResolvedValue({ ...item, done: false, completed_at: null })
+
+    await user.click(doneButton('Send the report', true))
 
     expect(mockedSetDone).toHaveBeenCalledWith(item.id, false)
-    await waitFor(() => expect(screen.getByLabelText('Send the report')).not.toBeChecked())
-    expect(screen.queryByText(/^Done/)).not.toBeInTheDocument()
+    await waitFor(() => expect(doneButton('Send the report', false)).toBeInTheDocument())
   })
 
   it('changes only the task that was clicked', async () => {
@@ -122,24 +250,23 @@ describe('marking tasks done', () => {
     mockedSetDone.mockResolvedValue({ ...second, done: true, completed_at: '2026-12-02T10:15:00Z' })
     const user = userEvent.setup()
     render(<App />)
+    await goToList(user)
+    await screen.findByRole('table')
 
-    await user.click(await screen.findByLabelText('Second task'))
+    await user.click(doneButton('Second task'))
 
-    await waitFor(() => expect(screen.getByLabelText('Second task')).toBeChecked())
-    expect(screen.getByLabelText('First task')).not.toBeChecked()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Done: Second task' })).not.toBeInTheDocument())
+    expect(doneButton('First task', false)).toBeInTheDocument()
   })
 
-  it('shows the problem next to the task when saving fails', async () => {
-    const item = makeItem({ task: 'Send the report' })
-    mockedList.mockResolvedValue([makeNote({ action_items: [item] })])
+  it('keeps the task and shows the problem when saving fails', async () => {
+    const { user } = await setupWithOneTask()
     mockedSetDone.mockRejectedValue(new ApiError('Action item 1 not found', 404))
-    const user = userEvent.setup()
-    render(<App />)
 
-    await user.click(await screen.findByLabelText('Send the report'))
+    await user.click(doneButton('Send the report'))
 
-    const row = screen.getByLabelText('Send the report').closest('li') as HTMLElement
+    const row = doneButton('Send the report').closest('tr') as HTMLElement
     expect(await within(row).findByRole('alert')).toHaveTextContent('Action item 1 not found')
-    expect(screen.getByLabelText('Send the report')).not.toBeChecked()
+    expect(doneButton('Send the report', false)).toBeInTheDocument()
   })
 })

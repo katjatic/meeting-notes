@@ -3,7 +3,9 @@ import { ApiError } from '../api/client'
 import { extractNotes } from '../api/notes'
 import { readFileAsText } from '../lib/files'
 import { MAX_AUTHOR_LENGTH, MAX_NOTE_LENGTH } from '../lib/limits'
+import { findMeetingDateInText } from '../lib/meetingDate'
 import type { Note } from '../types/notes'
+import { ConfirmDialog } from './ConfirmDialog'
 import { ErrorMessage } from './ErrorMessage'
 
 const AUTHOR_STORAGE_KEY = 'notes.author'
@@ -41,6 +43,7 @@ export function NoteForm({ onExtracted }: NoteFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [importInfo, setImportInfo] = useState<string | null>(null)
+  const [isAskingAboutDate, setIsAskingAboutDate] = useState(false)
 
   const characterCount = countCharacters(text)
   const isTooLong = characterCount > MAX_NOTE_LENGTH
@@ -74,10 +77,26 @@ export function NoteForm({ onExtracted }: NoteFormProps) {
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  // Without a meeting date the deadlines ("by Friday") are counted from today. The warning is
+  // pointless when the notes carry the date on a labelled line, so it is skipped then.
+  const hasMeetingDate = meetingDate !== '' || findMeetingDateInText(text) !== null
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canSubmit) return
+    if (!hasMeetingDate) {
+      setIsAskingAboutDate(true)
+      return
+    }
+    void sendNotes()
+  }
 
+  function handleSendAnyway() {
+    setIsAskingAboutDate(false)
+    void sendNotes()
+  }
+
+  async function sendNotes() {
     setIsSubmitting(true)
     setError(null)
     try {
@@ -112,7 +131,7 @@ export function NoteForm({ onExtracted }: NoteFormProps) {
   }
 
   return (
-    <form className="card note-form" onSubmit={handleSubmit} aria-busy={isSubmitting}>
+    <form className="note-form" onSubmit={handleSubmit} aria-busy={isSubmitting}>
       <h2>New meeting notes</h2>
 
       <div className="field">
@@ -174,6 +193,26 @@ export function NoteForm({ onExtracted }: NoteFormProps) {
       </div>
 
       <ErrorMessage message={isTooLong ? `The notes are too long: the maximum is ${MAX_NOTE_LENGTH.toLocaleString('en-GB')} characters.` : error} />
+
+      {isAskingAboutDate && (
+        <ConfirmDialog
+          title="No meeting date"
+          confirmLabel="Send anyway"
+          cancelLabel="Go back"
+          onConfirm={handleSendAnyway}
+          onCancel={() => setIsAskingAboutDate(false)}
+        >
+          <p>
+            Without the date of the meeting the deadlines in the notes (for example "by Friday")
+            cannot be worked out exactly. They will be counted from <strong>today</strong>, which is
+            wrong if the meeting took place on another day.
+          </p>
+          <p>
+            Enter the date in the field, or write a line such as "Datum: 1. 12. 2026" in the notes.
+            If the date is already part of the notes in another way, you can ignore this warning.
+          </p>
+        </ConfirmDialog>
+      )}
 
       <div className="actions">
         <button type="submit" className="button" disabled={!canSubmit}>

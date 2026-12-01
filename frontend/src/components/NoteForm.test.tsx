@@ -59,16 +59,17 @@ describe('submitting', () => {
     expect(screen.getByLabelText(/your name/i)).toHaveValue(' Mojca ')
   })
 
-  it('leaves empty optional fields out of the request', async () => {
+  it('leaves the empty optional fields out of the request', async () => {
     mockedExtract.mockResolvedValue(makeNote())
     const { user } = setup()
 
     await user.type(notesField(), 'Hello')
+    await user.type(screen.getByLabelText(/meeting date/i), '2026-12-01')
     await user.click(submitButton())
 
     expect(mockedExtract).toHaveBeenCalledWith({
       text: 'Hello',
-      meeting_date: undefined,
+      meeting_date: '2026-12-01',
       author: undefined,
     })
   })
@@ -79,6 +80,7 @@ describe('submitting', () => {
     const { user } = setup()
 
     await user.type(notesField(), 'Hello')
+    await user.type(screen.getByLabelText(/meeting date/i), '2026-12-01')
     await user.click(submitButton())
 
     const busyButton = screen.getByRole('button', { name: /extracting/i })
@@ -99,6 +101,7 @@ describe('submitting', () => {
     const { user, onExtracted } = setup()
 
     await user.type(notesField(), 'Ana sends the report')
+    await user.type(screen.getByLabelText(/meeting date/i), '2026-12-01')
     await user.click(submitButton())
 
     expect(await screen.findByRole('alert')).toHaveTextContent(detail)
@@ -112,6 +115,7 @@ describe('submitting', () => {
     const { user } = setup()
 
     await user.type(notesField(), 'Hello')
+    await user.type(screen.getByLabelText(/meeting date/i), '2026-12-01')
     await user.click(submitButton())
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong/i)
@@ -123,6 +127,7 @@ describe('submitting', () => {
     const { user } = setup()
 
     await user.type(notesField(), 'Hello')
+    await user.type(screen.getByLabelText(/meeting date/i), '2026-12-01')
     await user.click(submitButton())
     expect(await screen.findByRole('alert')).toBeInTheDocument()
 
@@ -139,6 +144,7 @@ describe('the author', () => {
 
     await user.type(screen.getByLabelText(/your name/i), 'Mojca')
     await user.type(notesField(), 'Hello')
+    await user.type(screen.getByLabelText(/meeting date/i), '2026-12-01')
     await user.click(submitButton())
 
     await waitFor(() => expect(localStorage.getItem('notes.author')).toBe('Mojca'))
@@ -250,6 +256,7 @@ describe('importing a .txt file', () => {
     await waitFor(() => expect(notesField()).toHaveValue('Imported'))
 
     await user.type(notesField(), ' and edited')
+    await user.type(screen.getByLabelText(/meeting date/i), '2026-12-01')
     await user.click(submitButton())
 
     expect(mockedExtract).toHaveBeenCalledWith(
@@ -268,5 +275,136 @@ describe('clearing', () => {
 
     expect(notesField()).toHaveValue('')
     expect(screen.getByLabelText(/meeting date/i)).toHaveValue('')
+  })
+})
+
+
+describe('the warning about a missing meeting date', () => {
+  const dialog = () => screen.getByRole('alertdialog')
+
+  it('appears when there is no date, and nothing is sent yet', async () => {
+    const { user } = setup()
+    await user.type(notesField(), 'Ana sends the report by Friday')
+
+    await user.click(submitButton())
+
+    expect(dialog()).toHaveAccessibleName('No meeting date')
+    expect(dialog()).toHaveTextContent(/counted from today/i)
+    expect(dialog()).toHaveTextContent(/ignore this warning/i)
+    expect(mockedExtract).not.toHaveBeenCalled()
+  })
+
+  it('sends the notes once the user confirms', async () => {
+    mockedExtract.mockResolvedValue(makeNote())
+    const { user, onExtracted } = setup()
+    await user.type(notesField(), 'Ana sends the report by Friday')
+    await user.click(submitButton())
+
+    await user.click(screen.getByRole('button', { name: /send anyway/i }))
+
+    expect(mockedExtract).toHaveBeenCalledWith({
+      text: 'Ana sends the report by Friday',
+      meeting_date: undefined,
+      author: undefined,
+    })
+    await waitFor(() => expect(onExtracted).toHaveBeenCalled())
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('sends nothing and keeps the text when the user goes back', async () => {
+    const { user } = setup()
+    await user.type(notesField(), 'Ana sends the report by Friday')
+    await user.click(submitButton())
+
+    await user.click(screen.getByRole('button', { name: /go back/i }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockedExtract).not.toHaveBeenCalled()
+    expect(notesField()).toHaveValue('Ana sends the report by Friday')
+  })
+
+  it('is cancelled with the Escape key', async () => {
+    const { user } = setup()
+    await user.type(notesField(), 'Hello')
+    await user.click(submitButton())
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockedExtract).not.toHaveBeenCalled()
+  })
+
+  it('puts the focus on the safe answer, so Enter alone does not send', async () => {
+    const { user } = setup()
+    await user.type(notesField(), 'Hello')
+    await user.click(submitButton())
+
+    expect(screen.getByRole('button', { name: /go back/i })).toHaveFocus()
+  })
+
+  it('keeps the keyboard inside the dialog', async () => {
+    const { user } = setup()
+    await user.type(notesField(), 'Hello')
+    await user.click(submitButton())
+
+    await user.tab()
+    expect(screen.getByRole('button', { name: /send anyway/i })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: /go back/i })).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: /send anyway/i })).toHaveFocus()
+  })
+
+  it('returns the focus to the send button when it is closed', async () => {
+    const { user } = setup()
+    await user.type(notesField(), 'Hello')
+    await user.click(submitButton())
+
+    await user.click(screen.getByRole('button', { name: /go back/i }))
+
+    expect(submitButton()).toHaveFocus()
+  })
+
+  it('does not appear when the date field is filled in', async () => {
+    mockedExtract.mockResolvedValue(makeNote())
+    const { user } = setup()
+    await user.type(notesField(), 'Hello')
+    await user.type(screen.getByLabelText(/meeting date/i), '2026-12-01')
+
+    await user.click(submitButton())
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockedExtract).toHaveBeenCalled()
+  })
+
+  it.each(['Datum: 1. 12. 2026', 'Date: 2026-12-01', 'Meeting date - 1/12/2026'])(
+    'does not appear when the notes contain the date on a labelled line ("%s")',
+    async (line) => {
+      mockedExtract.mockResolvedValue(makeNote())
+      setup()
+      fireEvent.change(notesField(), { target: { value: `Sync\n${line}\nAna sends the report.` } })
+
+      await userEvent.click(submitButton())
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(mockedExtract).toHaveBeenCalled()
+    },
+  )
+
+  it('still appears when the date in the notes is not a real date or not labelled', async () => {
+    const { user } = setup()
+    fireEvent.change(notesField(), { target: { value: 'Datum: 31. 2. 2026\nSestanek 1. 12. 2026' } })
+
+    await user.click(submitButton())
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+
+  it('is not shown at all when the notes cannot be sent yet', async () => {
+    const { user } = setup()
+
+    await user.click(submitButton())
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 })

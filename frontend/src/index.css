@@ -61,14 +61,6 @@ h3 {
   margin: 0;
 }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px;
-  margin: 16px 0;
-}
-
 .field {
   display: flex;
   flex-direction: column;
@@ -195,88 +187,308 @@ summary:focus-visible,
   white-space: nowrap;
 }
 
-.note-card-header {
+/* Tabs: the selected tab and the panel are one shape, like a folder tab. */
+.tabs {
+  position: relative;
+  z-index: 1;
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 8px;
+  gap: 4px;
+  margin-top: 16px;
+  padding-left: 12px;
 }
 
-.action-items {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.tab {
+  position: relative;
+  padding: 9px 20px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px 10px 0 0;
+  /* Overlaps the top border of the panel by one pixel. */
+  margin-bottom: -1px;
+  cursor: pointer;
 }
 
-.action-item {
+.tab:hover {
+  color: var(--text);
+}
+
+.tab-selected {
+  z-index: 2;
+  color: var(--text);
+  background: var(--surface);
+  /* Same color as the panel: the line between the tab and the panel disappears. */
+  border-bottom-color: var(--surface);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.tab-panel {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.result {
+  margin: 12px 0 0;
+}
+
+/* Toolbar above the table */
+.toolbar {
   display: flex;
-  gap: 10px;
-  padding: 10px 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+input[type='search'] {
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  cursor: pointer;
+}
+
+.checkbox-label input {
+  width: 18px;
+  height: 18px;
+}
+
+.empty {
+  padding: 16px 0;
+  color: var(--muted);
+}
+
+/* The table */
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.action-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.action-table th,
+.action-table td {
+  padding: 10px 8px;
+  text-align: left;
+  vertical-align: top;
   border-top: 1px solid var(--border);
 }
 
-.action-item input[type='checkbox'] {
-  margin-top: 5px;
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
+.action-table thead th {
+  border-top: none;
+  border-bottom: 2px solid var(--border);
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 
-.action-item-body {
-  flex: 1;
+.action-table .cell-icon {
+  width: 1%;
+  text-align: center;
+  white-space: nowrap;
 }
 
-.action-item-task {
+.cell-what {
+  min-width: 220px;
+}
+
+.task {
+  display: block;
   font-weight: 500;
 }
 
-.action-item-done .action-item-task {
+.row-done .task {
   text-decoration: line-through;
   color: var(--muted);
 }
 
-.action-item-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 4px 0 0;
-}
-
-.action-item-note {
-  margin: 4px 0 0;
+.task-note {
+  display: block;
+  margin-top: 2px;
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-.chip {
-  padding: 1px 8px;
+.muted {
+  color: var(--muted);
+}
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.sort-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.icon-button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.icon-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.icon-button-done {
+  color: var(--ok);
+}
+
+/* Details of the meeting under a row */
+.row-details td {
+  background: var(--bg);
+}
+
+.meeting-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0 0 12px;
+}
+
+.meeting-facts dt {
   font-size: 0.8125rem;
   color: var(--muted);
+}
+
+.meeting-facts dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.details-label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+/* Limited height: long notes scroll inside the field. */
+.notes-text {
+  height: 9rem;
+  min-height: 4rem;
+  max-height: 14rem;
+  resize: vertical;
+  font-size: 0.9375rem;
+}
+
+/* Narrow screens: a tighter table, so that the Done button stays in view. */
+@media (max-width: 600px) {
+  .page {
+    padding: 16px 8px 48px;
+  }
+
+  .tab-panel {
+    padding: 12px 8px;
+  }
+
+  .action-table {
+    font-size: 0.875rem;
+  }
+
+  .action-table th,
+  .action-table td {
+    padding: 8px 4px;
+  }
+
+  .cell-what {
+    min-width: 0;
+  }
+
+  .icon-button {
+    width: 32px;
+    height: 32px;
+  }
+
+}
+
+/* Warning dialog */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 480px;
+  padding: 20px;
+  color: var(--text);
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
 }
 
-.chip-done {
-  color: var(--ok);
-  background: var(--ok-bg);
-  border-color: transparent;
+.dialog h2 {
+  margin-bottom: 8px;
 }
 
-.original-notes {
-  margin-top: 12px;
+.dialog-body p {
+  margin: 0 0 8px;
 }
 
-.original-notes summary {
-  cursor: pointer;
-  color: var(--muted);
+/* The filter fields sit in a second header row, under the columns they filter. */
+.filter-row td {
+  padding: 4px 8px 10px;
+  border-top: none;
 }
 
-.original-notes pre {
-  white-space: pre-wrap;
-  word-break: break-word;
-  margin: 8px 0 0;
-  padding: 10px;
-  font: inherit;
-  background: var(--bg);
-  border-radius: 6px;
+.filter-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 0.875rem;
 }

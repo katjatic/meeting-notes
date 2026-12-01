@@ -1,4 +1,4 @@
-import type { ActionItem, Note } from '../types/notes'
+import type { ActionItem } from '../types/notes'
 
 const DATE_FORMAT: Intl.DateTimeFormatOptions = {
   day: 'numeric',
@@ -29,27 +29,19 @@ export function describeAssignee(item: ActionItem): string {
   return item.assignee ?? 'Unassigned'
 }
 
-// The due date as a person wants to read it: the date, the original wording, or both.
+// The due date, as a date only. "by Friday" is not shown in the table: the backend turns it
+// into a date (and the list can be sorted by it). Tasks without an exact date give null.
 export function describeDue(item: ActionItem): string | null {
-  if (item.due_date && item.due_text) {
-    return `${formatDate(item.due_date)} (${item.due_text})`
-  }
-  if (item.due_date) return formatDate(item.due_date)
-  return item.due_text
+  return item.due_date ? formatDate(item.due_date) : null
 }
 
-export function describeNote(note: Note): string {
-  return note.meeting_date
-    ? `Meeting ${formatDate(note.meeting_date)}`
-    : `Added ${formatDateTime(note.created_at)}`
-}
-
-// Plain text of the action items, for copying into a chat or an email.
-export function formatActionItemsAsText(note: Note): string {
-  if (note.action_items.length === 0) return 'No action items.'
-  return note.action_items
+// Plain text of action items, for copying into a chat or an email.
+export function formatItemsAsText(items: ActionItem[]): string {
+  if (items.length === 0) return 'No action items.'
+  return items
     .map((item) => {
-      const due = describeDue(item)
+      // A copied list should not lose "next week" just because it is not an exact date.
+      const due = describeDue(item) ?? item.due_text
       const details = [describeAssignee(item), due ? `due ${due}` : null].filter(Boolean)
       return `- [${item.done ? 'x' : ' '}] ${item.task} (${details.join(', ')})`
     })

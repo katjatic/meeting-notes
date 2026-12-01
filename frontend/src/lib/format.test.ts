@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { makeItem, makeNote } from '../test/factories'
-import {
-  describeAssignee,
-  describeDue,
-  describeNote,
-  formatActionItemsAsText,
-  formatDate,
-} from './format'
+import { makeItem } from '../test/factories'
+import { describeAssignee, describeDue, formatDate, formatItemsAsText } from './format'
 
 describe('formatDate', () => {
   it('formats an ISO date without shifting the day', () => {
@@ -36,18 +30,16 @@ describe('describeAssignee', () => {
 })
 
 describe('describeDue', () => {
-  it('shows the date and the original wording together', () => {
-    expect(describeDue(makeItem({ due_date: '2026-12-04', due_text: 'do petka' }))).toBe(
-      '4 Dec 2026 (do petka)',
-    )
+  it('shows only the date, not the words of the notes', () => {
+    expect(describeDue(makeItem({ due_date: '2026-12-04', due_text: 'do petka' }))).toBe('4 Dec 2026')
   })
 
-  it('shows only the date', () => {
+  it('shows the date when there are no words', () => {
     expect(describeDue(makeItem({ due_date: '2026-12-04' }))).toBe('4 Dec 2026')
   })
 
-  it('shows only the wording when there is no exact date', () => {
-    expect(describeDue(makeItem({ due_text: 'next week' }))).toBe('next week')
+  it('shows nothing when there is no exact date, even if there are words', () => {
+    expect(describeDue(makeItem({ due_text: 'next week' }))).toBeNull()
   })
 
   it('shows nothing without a due date', () => {
@@ -55,27 +47,15 @@ describe('describeDue', () => {
   })
 })
 
-describe('describeNote', () => {
-  it('uses the meeting date when there is one', () => {
-    expect(describeNote(makeNote({ meeting_date: '2026-12-01' }))).toBe('Meeting 1 Dec 2026')
-  })
-
-  it('falls back to the time the note was added', () => {
-    expect(describeNote(makeNote({ meeting_date: null }))).toMatch(/^Added 1 Dec 2026/)
-  })
-})
-
-describe('formatActionItemsAsText', () => {
+describe('formatItemsAsText', () => {
   it('lists every item with a checkbox, assignee and due date', () => {
-    const note = makeNote({
-      action_items: [
-        makeItem({ task: 'Send the report', assignee: 'Ana', due_date: '2026-12-04' }),
-        makeItem({ task: 'Fix the bug', assignee: null, done: true }),
-        makeItem({ task: 'Check keys', assignee: null, assigned_to_everyone: true }),
-      ],
-    })
+    const items = [
+      makeItem({ task: 'Send the report', assignee: 'Ana', due_date: '2026-12-04' }),
+      makeItem({ task: 'Fix the bug', assignee: null, done: true }),
+      makeItem({ task: 'Check keys', assignee: null, assigned_to_everyone: true }),
+    ]
 
-    expect(formatActionItemsAsText(note)).toBe(
+    expect(formatItemsAsText(items)).toBe(
       [
         '- [ ] Send the report (Ana, due 4 Dec 2026)',
         '- [x] Fix the bug (Unassigned)',
@@ -84,7 +64,21 @@ describe('formatActionItemsAsText', () => {
     )
   })
 
+  it('keeps the words of the notes in a copied list when there is no exact date', () => {
+    const items = [makeItem({ task: 'Review', assignee: 'Ana', due_text: 'next week' })]
+
+    expect(formatItemsAsText(items)).toBe('- [ ] Review (Ana, due next week)')
+  })
+
+  it('prefers the date over the words in a copied list', () => {
+    const items = [
+      makeItem({ task: 'Send', assignee: 'Ana', due_date: '2026-12-04', due_text: 'by Friday' }),
+    ]
+
+    expect(formatItemsAsText(items)).toBe('- [ ] Send (Ana, due 4 Dec 2026)')
+  })
+
   it('says so when there are no action items', () => {
-    expect(formatActionItemsAsText(makeNote({ action_items: [] }))).toBe('No action items.')
+    expect(formatItemsAsText([])).toBe('No action items.')
   })
 })
