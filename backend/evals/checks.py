@@ -28,6 +28,8 @@ def item_matches(entry: dict[str, Any], item: LLMActionItem) -> bool:
     """True if the item satisfies every key of one expected entry."""
     checks = {
         "task_contains": lambda value: _contains(value, item.task),
+        # The task must give context: at least one of these words (for example the occasion).
+        "task_contains_any": lambda words: any(_contains(word, item.task) for word in words),
         "assignee": lambda value: _same(value, item.assignee),
         # Several people for one task: the assignee text must name every one of them.
         "assignee_contains_all": lambda names: all(
@@ -71,6 +73,12 @@ def check_expectations(expected: dict[str, Any], items: list[LLMActionItem]) -> 
 
     if expected.get("all_due_dates_null") and any(item.due_date for item in items):
         failures.append("a due date was invented (no meeting date was given)")
+
+    words = expected.get("task_words")
+    for item in items if words else []:
+        count = len(item.task.split())
+        if count < words.get("min", 0) or count > words.get("max", count):
+            failures.append(f"'{item.task}' has {count} words, expected {words}")
 
     if expected.get("due_date_needs_wording"):
         for item in items:

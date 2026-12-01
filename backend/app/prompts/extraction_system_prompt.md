@@ -31,7 +31,7 @@ Rules:
   - a time frame that is not in <anchors> and is not a single day ("soon", "ASAP", "later this month"): keep the words in "due_text" and set "due_date" to null.
 - "note": write a short description only if the task itself is unclear or undefined (for example the concrete action is missing or the task is unfinished). A missing assignee or a missing due date is never a reason for a note. In all other cases set it to null.
 - If the same task is mentioned more than once, even with a different due date, include it only once and use the most specific due date.
-- Write each task as a short verb phrase without the assignee's name (for example "Send the report", not "Ana will send the report").
+- Write each task as one clear sentence that starts with a verb and has no assignee's name. Someone who was not at the meeting must know what has to be done and for what: include the object and the context from the notes, such as the reason or the occasion (for example "Sort the laptop for the new starter who begins on the 14th", not "Sort the laptop"; "Get an answer from marketing on the copy for the billing page redesign", not "Chase marketing"). Use only what the notes say, and keep it short.
 - Keep the language of the notes.
 - If there are no action items, return an empty list.
 

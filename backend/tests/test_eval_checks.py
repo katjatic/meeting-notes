@@ -172,3 +172,49 @@ def test_the_task_contains_key_matches_part_of_the_task_text() -> None:
 
     assert item_matches({"task_contains": "RETRY"}, items[0])
     assert not item_matches({"task_contains": "laptop"}, items[0])
+
+
+# ----------------------------------------------------------------------------
+# Tasks that say enough
+# ----------------------------------------------------------------------------
+
+
+def test_a_task_without_context_fails_the_words_check() -> None:
+    case = case_by_id("16_deadlines_realen_primer")
+    laptop = next(i for i in case["canned_llm_response"]["action_items"] if "laptop" in i["task"])
+    laptop["task"] = "Sort laptop"
+
+    failures = check_expectations(case["expected"], items_of(case))
+
+    assert any("Sort laptop" in failure and "words" in failure for failure in failures)
+
+
+def test_a_task_that_is_too_long_fails_the_words_check() -> None:
+    case = case_by_id("16_deadlines_realen_primer")
+    case["canned_llm_response"]["action_items"][0]["task"] = " ".join(["word"] * 30)
+
+    assert any("30 words" in f for f in check_expectations(case["expected"], items_of(case)))
+
+
+def test_a_short_task_is_not_checked_when_the_case_has_no_word_limits() -> None:
+    case = case_by_id("01_sl_jasen")
+
+    assert "task_words" not in case["expected"]
+    assert check_expectations(case["expected"], items_of(case)) == []
+
+
+def test_the_context_words_must_appear_in_the_task() -> None:
+    case = case_by_id("16_deadlines_realen_primer")
+    laptop = next(i for i in case["canned_llm_response"]["action_items"] if "laptop" in i["task"])
+    laptop["task"] = "Sort the laptop for the next person who joins on the 14th"
+
+    failures = check_expectations(case["expected"], items_of(case))
+
+    assert any("starter" in failure for failure in failures)
+
+
+def test_task_contains_any_needs_only_one_of_the_words() -> None:
+    (first, *_rest) = items_of(case_by_id("16_deadlines_realen_primer"))
+
+    assert item_matches({"task_contains_any": ["nothing", "retry"]}, first)
+    assert not item_matches({"task_contains_any": ["nothing", "else"]}, first)
