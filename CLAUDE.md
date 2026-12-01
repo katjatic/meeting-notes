@@ -87,7 +87,11 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - Keep components small. Move API calls into a separate `api/` module.
 - Use TypeScript types that match the backend response models.
 - Install dependencies: `cd frontend && npm install`
-- Run the dev server: `cd frontend && npm run dev`
+- Run the dev server: `cd frontend && npm run dev` (needs the backend on port 8000; Vite proxies `/notes` and `/action-items`)
+- Structure: `src/api/` (the only place that calls the backend), `src/components/`, `src/hooks/`, `src/lib/` (pure helpers), `src/types/` (mirrors the backend schemas).
+- UI texts are English. Limits in `src/lib/limits.ts` mirror the backend; change both together.
+- Never cut or change the text of the user silently (for example an imported file that is too long is refused with a message).
+- Component tests mock `src/api/notes` and use Testing Library with `userEvent`; test what the user sees (labels, roles, messages), not implementation details.
 - Lint: `cd frontend && npm run lint`
 
 ## Git

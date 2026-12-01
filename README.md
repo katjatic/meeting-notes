@@ -27,6 +27,13 @@ cd frontend
 npm install
 npm run dev
 ```
+Open http://localhost:5173. The backend must be running on port 8000: the dev server forwards `/notes` and `/action-items` to it, so no extra setup is needed. If the page says it cannot reach the server, start the backend first.
+
+### Using the app
+1. Paste or type the meeting notes, or click **Import .txt file** (the text is put into the field, so you can edit it before sending; a file over 20,000 characters is refused, never cut).
+2. Optionally enter the **meeting date** (it turns "by Friday" into a date; a line such as `Datum: 1. 12. 2026` inside the notes works too) and **your name** (so that "I" or "jaz" in the notes is assigned to you; the name is remembered in the browser).
+3. Click **Extract action items**. The result appears at the top of the list. Tick a task to mark it done.
+4. **Copy notes** copies the original text, **Copy action items** copies the tasks as plain text.
 
 ### Tests
 ```
