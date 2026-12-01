@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     google_api_key: str = ""
     database_path: str = "./notes.db"
     log_dir: str = "./logs"
+    # Hard timeout for a single LLM provider call.
+    llm_timeout_seconds: float = 2.0
 
     model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
 

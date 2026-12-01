@@ -18,6 +18,7 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - Extraction should complete in under 2 seconds. Report when this target is missed.
 
 ## LLM
+- The API contract (endpoints, bodies, status codes) is in `docs/api-contract.md`. Read it before changing endpoints, and update it with every API change.
 - The system prompt lives in `backend/app/prompts/extraction_system_prompt.md`. Load it from the file; never inline it in code.
 - The prompt output schema, the Pydantic response model, and the frontend types must always match. Change all three together.
 - The prompt is provider-independent: the same prompt is used for Groq and Google AI Studio. Keep it compact, because it costs tokens on every call.
@@ -26,7 +27,7 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - An empty `action_items` list is a valid result and is saved normally.
 - Return an error and save nothing when: the response is not valid JSON, does not match the schema, or the provider returns an error.
 - Use the fallback provider only when the primary provider call fails (API error, rate limit, timeout). Try the fallback once. Do not retry on an invalid or non-matching response.
-- Set an explicit timeout on every LLM call, consistent with the 2 second target.
+- Every LLM provider call has a hard timeout of 2 seconds (`LLM_TIMEOUT_SECONDS`). A timeout counts as a provider failure and triggers the fallback. If every attempted call times out, return 504. If the total time exceeds 2 seconds (for example after a fallback), log it as a missed target.
 - In tests, always mock the LLM. Cover: valid result, empty list, invalid JSON, schema mismatch, provider error with fallback, and both providers failing.
 
 ## Logging
@@ -112,9 +113,10 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - `README.md` project overview and run instructions (see README section)
 - `.env.example` template for environment variables
 - `backend/requirements.txt` Python dependencies
-- `backend/app/` FastAPI application (routes, services, models)
+- `backend/app/` FastAPI application (routes, services, models, schemas, prompts)
+- `backend/app/schemas/` Pydantic request, response, and LLM output models
 - `backend/tests/` backend tests
 - `backend/migrations/` database migrations
 - `frontend/src/` React application
 - `frontend/src/api/` API calls to the backend
-- `docs/` documentation (`project-description.md`, `deployment.md`)
+- `docs/` documentation (`project-description.md`, `deployment.md`, `api-contract.md`)
