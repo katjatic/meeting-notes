@@ -5,6 +5,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.config import get_settings
 from app.database import Base
+from app.models import ActionItem, Note  # noqa: F401  (registers models for autogenerate)
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -13,7 +14,8 @@ config = context.config
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # Keep the application loggers (extraction, app) enabled when alembic is run in-process.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Models must be imported (via app.models) before autogenerate can see them.
 target_metadata = Base.metadata

@@ -30,19 +30,43 @@ def test_done_can_be_set_and_cleared(client: TestClient, saved_item: dict[str, A
     marked = client.patch(url, json={"done": True})
     assert marked.status_code == 200
     assert marked.json()["done"] is True
+    assert marked.json()["completed_at"] is not None
     assert saved_items(client)[0]["done"] is True
 
     cleared = client.patch(url, json={"done": False})
     assert cleared.status_code == 200
     assert cleared.json()["done"] is False
+    assert cleared.json()["completed_at"] is None
     assert saved_items(client)[0]["done"] is False
+    assert saved_items(client)[0]["completed_at"] is None
 
 
 @pending
 def test_marking_done_changes_nothing_else(client: TestClient, saved_item: dict[str, Any]):
     response = client.patch(f"/action-items/{saved_item['id']}", json={"done": True})
 
-    assert response.json() == {**saved_item, "done": True}
+    unchanged = {key: value for key, value in saved_item.items() if key != "completed_at"}
+    updated = {key: value for key, value in response.json().items() if key != "completed_at"}
+    assert updated == {**unchanged, "done": True}
+
+
+@pending
+def test_new_item_has_no_completion_time(saved_item: dict[str, Any]):
+    assert saved_item["done"] is False
+    assert saved_item["completed_at"] is None
+
+
+@pending
+def test_marking_done_again_keeps_the_original_completion_time(
+    client: TestClient, saved_item: dict[str, Any]
+):
+    url = f"/action-items/{saved_item['id']}"
+    first = client.patch(url, json={"done": True}).json()["completed_at"]
+
+    second = client.patch(url, json={"done": True}).json()["completed_at"]
+
+    assert first is not None
+    assert second == first
 
 
 @pending
@@ -67,6 +91,7 @@ def test_unknown_item_returns_404(client: TestClient, saved_item: dict[str, Any]
         {"due_text": "never"},
         {"note": "changed"},
         {"id": 12345},
+        {"completed_at": "2030-01-01T00:00:00Z"},
     ],
     ids=lambda field: next(iter(field)),
 )

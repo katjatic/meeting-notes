@@ -30,7 +30,8 @@ Response `201`:
       "due_date": "2026-12-04",
       "due_text": "Friday",
       "note": null,
-      "done": false
+      "done": false,
+      "completed_at": null
     }
   ]
 }
@@ -44,6 +45,8 @@ Return all saved notes with their action items, newest first. No pagination. Res
 Change the `done` status of one action item. Nothing else can change.
 
 Request body: `{ "done": true }`. Any other field is rejected. Response `200`: the updated action item object.
+
+`completed_at` is set by the server and cannot be sent by the client: it is set to the current time (UTC) when the item becomes done, it keeps its original value if the item is already done, and it is `null` again when the item is marked as not done.
 
 `PUT` and `DELETE` on `/action-items/{id}` are not available (`405`).
 

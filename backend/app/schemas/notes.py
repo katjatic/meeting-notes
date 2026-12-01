@@ -30,6 +30,7 @@ class ActionItemRead(BaseModel):
     due_text: str | None
     note: str | None
     done: bool
+    completed_at: datetime | None
 
 
 class NoteRead(BaseModel):

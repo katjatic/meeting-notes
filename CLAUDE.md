@@ -13,7 +13,7 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 ## Core rules
 - The extraction endpoint is `POST /notes/extract`.
 - If the LLM response is invalid or unusable, discard the submission and return an error. Never save partial or bad data.
-- Extracted action items are immutable after creation. Only the `done` status can change.
+- Extracted action items are immutable after creation. Only the `done` status can change (the server maintains `completed_at` from it).
 - Log the full note text and the raw LLM response for every extraction (see the Logging section).
 - Extraction should complete in under 2 seconds. Report when this target is missed.
 

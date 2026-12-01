@@ -15,6 +15,7 @@ export interface ActionItem {
   due_text: string | null
   note: string | null
   done: boolean
+  completed_at: string | null
 }
 
 export interface Note {
