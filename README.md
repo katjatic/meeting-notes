@@ -4,30 +4,40 @@ An internal tool that turns raw meeting notes into a list of action items. The u
 
 ## 1. How to run the project
 
-Prerequisites: Python 3.11+, Node.js 22.22+ (or 24.15+, or 26+).
+Prerequisites: Python 3.11+ (the command `python3`), Node.js 22.22+ (or 24.15+, or 26+). The backend and the frontend run side by side, so open **two terminals**, one for each.
 
 ### Configuration
-1. Copy `.env.example` to `.env` in the project root.
-2. Fill in `GROQ_API_KEY` (primary provider) and `GOOGLE_API_KEY` (fallback). Without any key the app starts, but an extraction returns `502`. With only one key, that provider is used alone. When a provider reports that its usage limit (for example the daily limit) is reached, the other one is used first until the limit is over.
+1. Copy `.env.example` to `.env` in the project root (the folder that contains `backend/` and `frontend/`).
+2. Fill in `GROQ_API_KEY` (primary provider, free key at https://console.groq.com/keys) and `GOOGLE_API_KEY` (fallback, free key at https://aistudio.google.com/apikey). At least one key is needed to extract action items: without any key the app starts, but an extraction returns `502`. With only one key, that provider is used alone. When a provider reports that its usage limit (for example the daily limit) is reached, the other one is used first until the limit is over.
 3. Optionally change `GROQ_MODEL` and `GOOGLE_MODEL`. Model ids change often, so check them in the Groq console and Google AI Studio if a provider returns errors.
 
-### Backend
+### Backend (first terminal)
 ```
 cd backend
-python -m venv .venv
-source .venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
+The backend listens on http://localhost:8000 (the API documentation is at http://localhost:8000/docs). `alembic upgrade head` creates the SQLite database `backend/notes.db`; run it once, and again after an update that adds a migration.
 
-### Frontend
+### Frontend (second terminal)
 ```
 cd frontend
 npm install
 npm run dev
 ```
 Open http://localhost:5173. The backend must be running on port 8000: the dev server forwards `/notes` and `/action-items` to it, so no extra setup is needed. If the page says it cannot reach the server, start the backend first.
+
+To try it, paste this into **New notes** (leave the date empty, a warning will explain what that means) and click **Extract action items**:
+```
+weekly sync
+
+- Ana is going to look at the retry logic, the timeout thing came back
+- Q3 numbers are in the shared drive, everyone please read them before next week
+- new starter begins the 14th, someone needs to sort the laptop
+```
 
 ### Using the app
 The page has two tabs.
