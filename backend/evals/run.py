@@ -37,6 +37,9 @@ from app.services.providers.retry_after import parse_retry_after_seconds
 from evals.checks import check_expectations, review_hints
 from tests.cases import CASES_WITH_LLM_RESPONSE
 
+# Notes without a date get this "today", so the answers do not depend on the day of the run.
+EVAL_TODAY = date(2026, 12, 1)
+
 DEFAULT_RATE_LIMIT_WAIT_SECONDS = 10.0
 MAX_RATE_LIMIT_WAIT_SECONDS = 30.0
 
@@ -110,7 +113,7 @@ def _elapsed_ms(started: float) -> int:
 def run_case(provider: LLMProvider, case: dict, retries: int = 2) -> RunResult:
     meeting_date = date.fromisoformat(case["meeting_date"]) if case["meeting_date"] else None
     outcome = call_with_retries(
-        provider, prepare_user_message(case["notes"], meeting_date), retries
+        provider, prepare_user_message(case["notes"], meeting_date, EVAL_TODAY), retries
     )
 
     if isinstance(outcome.error, ProviderRateLimited):

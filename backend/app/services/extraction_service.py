@@ -37,7 +37,7 @@ from app.services.llm import (
     ProviderTimeout,
     SchemaMismatchResponse,
 )
-from app.services.meeting_date import build_calendar, find_meeting_date_in_text
+from app.services.meeting_date import build_anchors, build_calendar, reference_date
 from app.services.notes_repository import create_note_with_items
 from app.services.provider_health import ProviderHealth
 
@@ -84,6 +84,7 @@ def build_user_message(text: str, meeting_date: date | None) -> str:
     if meeting_date is not None:
         parts.append(f"<meeting_date>{meeting_date.isoformat()}</meeting_date>")
         parts.append(f"<calendar>\n{build_calendar(meeting_date)}\n</calendar>")
+        parts.append(f"<anchors>\n{build_anchors(meeting_date)}\n</anchors>")
     # A note containing the closing tag could end the data block early and let the rest of
     # the note act as instructions, so the tag is defused. Only the message changes: the
     # saved and logged text stays the original.
@@ -92,15 +93,14 @@ def build_user_message(text: str, meeting_date: date | None) -> str:
     return "\n".join(parts)
 
 
-def prepare_user_message(text: str, meeting_date: date | None) -> str:
+def prepare_user_message(text: str, meeting_date: date | None, today: date) -> str:
     """The message for the LLM. Used by the app and by the evaluation, so both match.
 
-    The meeting date field wins. Otherwise a labelled date inside the notes is used for the
-    LLM only; the saved meeting date stays what the user entered. The author is not sent: first
-    person words are resolved when a response is built (services/assignee.py).
+    The reference date (see `reference_date`) is sent to the LLM only; the saved meeting date
+    stays what the user entered. The author is not sent: first person words are resolved when
+    a response is built (services/assignee.py).
     """
-    date_for_llm = meeting_date or find_meeting_date_in_text(text)
-    return build_user_message(text, date_for_llm)
+    return build_user_message(text, reference_date(text, meeting_date, today))
 
 
 def parse_llm_response(raw_response: str) -> LLMExtraction:
@@ -189,6 +189,7 @@ def extract_and_save(
     health: ProviderHealth,
     text: str,
     meeting_date: date | None,
+    today: date,
     author: str | None = None,
 ) -> Note:
     """Extract action items from the note and save the note with them."""
@@ -200,7 +201,7 @@ def extract_and_save(
     item_count = 0
 
     try:
-        user_message = prepare_user_message(text, meeting_date)
+        user_message = prepare_user_message(text, meeting_date, today)
         # A provider that hit a usage limit recently is tried last: the other one is primary.
         ordered, in_cooldown = health.order(providers)
         raw_response = call_providers(ordered, health, load_system_prompt(), user_message, attempts)
@@ -228,4 +229,5 @@ def extract_and_save(
             duration_ms=round((time.perf_counter() - started) * 1000),
             author=author,
             providers_in_cooldown=in_cooldown,
+            meeting_date_used=reference_date(text, meeting_date, today),
         )

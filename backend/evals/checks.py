@@ -27,6 +27,7 @@ def _due_date_text(item: LLMActionItem) -> str | None:
 def item_matches(entry: dict[str, Any], item: LLMActionItem) -> bool:
     """True if the item satisfies every key of one expected entry."""
     checks = {
+        "task_contains": lambda value: _contains(value, item.task),
         "assignee": lambda value: _same(value, item.assignee),
         # Several people for one task: the assignee text must name every one of them.
         "assignee_contains_all": lambda names: all(
@@ -70,6 +71,11 @@ def check_expectations(expected: dict[str, Any], items: list[LLMActionItem]) -> 
 
     if expected.get("all_due_dates_null") and any(item.due_date for item in items):
         failures.append("a due date was invented (no meeting date was given)")
+
+    if expected.get("due_date_needs_wording"):
+        for item in items:
+            if item.due_date is not None and not item.due_text:
+                failures.append(f"'{item.task}' has a due date but no words of the notes for it")
 
     if expected.get("all_notes_null") and any(item.note for item in items):
         failures.append("a note was written for a clear task")

@@ -5,13 +5,14 @@
     "expected": {
       "item_count": "{min, max} bounds for the number of action items",
       "items": "each entry must match at least one returned item",
-      "item_keys": "assignee, assignee_contains_all (list of names inside the assignee text), assigned_to_everyone, due_date, due_text (exact match, null means null); due_text_contains (substring); due_any_of (matches due_date or due_text)",
+      "item_keys": "task_contains (substring of the task), assignee, assignee_contains_all (list of names inside the assignee text), assigned_to_everyone, due_date, due_text (exact match, null means null); due_text_contains (substring); due_any_of (matches due_date or due_text)",
       "task_contains_counts": "exactly `count` items whose task contains `text`",
       "no_task_contains": "no item task may contain any of these substrings (case-insensitive)",
-      "all_due_dates_null": "no due_date may be invented",
+      "all_due_dates_null": "no due_date may be invented (not used by the current cases)",
       "all_notes_null": "every note must be null",
       "notes_null_except_unclear": "note is null unless the task itself is unclear or undefined (an unknown owner is not a reason)",
-      "expected_status / llm_called": "for requests rejected before the LLM is called"
+      "expected_status / llm_called": "for requests rejected before the LLM is called",
+      "due_date_needs_wording": "every item that has a due_date must also have due_text (a date without words is invented)"
     },
     "author": "optional: the person who submits the notes (sent as <author>); missing means no author"
   },
@@ -61,7 +62,7 @@
     },
     {
       "id": "02_en_neurejen",
-      "description": "Messy notes in English, relative due date without a meeting date, one task without an owner.",
+      "description": "Messy notes in English without any date: relative due dates are counted from today (2026-12-01 in the evaluation), one task has no owner.",
       "meeting_date": null,
       "notes": "notes call. sara: send updated deck to client by thu. someone needs to check the invoice issue, not sure who. tom will look at the login bug. next week we review everything. ok thats it",
       "canned_llm_response": {
@@ -70,7 +71,7 @@
             "task": "Send updated deck to client",
             "assignee": "Sara",
             "assigned_to_everyone": false,
-            "due_date": null,
+            "due_date": "2026-12-03",
             "due_text": "by thu",
             "note": null
           },
@@ -99,7 +100,8 @@
         "items": [
           {
             "assignee": "Sara",
-            "due_text_contains": "thu"
+            "due_text_contains": "thu",
+            "due_date": "2026-12-03"
           },
           {
             "assignee": "Tom",
@@ -111,7 +113,6 @@
             "assigned_to_everyone": false
           }
         ],
-        "all_due_dates_null": true,
         "all_notes_null": true
       }
     },
@@ -658,6 +659,167 @@
             "assigned_to_everyone": false
           }
         ]
+      }
+    },
+    {
+      "id": "16_deadlines_realen_primer",
+      "description": "Real notes without a date field (meeting on Tuesday 2026-12-01). Deadlines must come from the text: no invented deadline for the retry task, 'before next week' is Sunday 6 Dec, the starter begins on the 14th so the laptop and accounts are due on 14 Dec, 'by Friday' is 4 Dec. A past date (deploy went out Friday) is not a deadline.",
+      "meeting_date": null,
+      "author": null,
+      "notes": "weekly sync tues\n\n- deploy went out friday, mostly fine. two customers hit the timeout thing again. Ana is going to look at the retry logic, thinks it's the connection pool not the retries themselves\n- Q3 numbers are in the shared drive, everyone please actually read them before next week\n- new starter begins the 14th. someone needs to sort the laptop and the accounts, Tomaz said he'd do accounts but not the laptop\n- billing page redesign -- still blocked on copy from marketing. Marko is chasing, said he'd have an answer by Friday\n- we skipped the retro again. Let's not skip it again.\n- Ana raised that the staging db hasn't been reset since June and it's getting slow. no owner on this yet",
+      "canned_llm_response": {
+        "action_items": [
+          {
+            "task": "Look at the retry logic",
+            "assignee": "Ana",
+            "assigned_to_everyone": false,
+            "due_date": null,
+            "due_text": null,
+            "note": null
+          },
+          {
+            "task": "Read the Q3 numbers in the shared drive",
+            "assignee": null,
+            "assigned_to_everyone": true,
+            "due_date": "2026-12-06",
+            "due_text": "before next week",
+            "note": null
+          },
+          {
+            "task": "Sort the laptop for the new starter",
+            "assignee": null,
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-14",
+            "due_text": "new starter begins the 14th",
+            "note": null
+          },
+          {
+            "task": "Sort the accounts for the new starter",
+            "assignee": "Tomaz",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-14",
+            "due_text": "new starter begins the 14th",
+            "note": null
+          },
+          {
+            "task": "Chase marketing for the copy of the billing page redesign",
+            "assignee": "Marko",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-04",
+            "due_text": "by Friday",
+            "note": null
+          },
+          {
+            "task": "Hold the retro",
+            "assignee": null,
+            "assigned_to_everyone": false,
+            "due_date": null,
+            "due_text": null,
+            "note": null
+          },
+          {
+            "task": "Reset the staging db",
+            "assignee": null,
+            "assigned_to_everyone": false,
+            "due_date": null,
+            "due_text": null,
+            "note": null
+          }
+        ]
+      },
+      "expected": {
+        "item_count": {
+          "min": 6,
+          "max": 8
+        },
+        "items": [
+          {
+            "task_contains": "retry",
+            "assignee": "Ana",
+            "due_date": null
+          },
+          {
+            "task_contains": "Q3",
+            "assigned_to_everyone": true,
+            "due_date": "2026-12-06"
+          },
+          {
+            "task_contains": "laptop",
+            "due_date": "2026-12-14"
+          },
+          {
+            "task_contains": "account",
+            "assignee": "Tomaz",
+            "due_date": "2026-12-14"
+          },
+          {
+            "assignee": "Marko",
+            "due_date": "2026-12-04"
+          },
+          {
+            "task_contains": "staging",
+            "assignee": null,
+            "assigned_to_everyone": false,
+            "due_date": null
+          }
+        ],
+        "due_date_needs_wording": true
+      }
+    },
+    {
+      "id": "17_next_week_in_before_next_week",
+      "description": "'Next week' on its own is the Monday of next week, 'before next week' is the Sunday of this week (meeting on Tuesday 2026-12-01).",
+      "meeting_date": "2026-12-01",
+      "author": null,
+      "notes": "Ana will send the report next week.\\nPetra prepares the slides before next week.\\nJanez pošlje ponudbo naslednji teden.",
+      "canned_llm_response": {
+        "action_items": [
+          {
+            "task": "Send the report",
+            "assignee": "Ana",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-07",
+            "due_text": "next week",
+            "note": null
+          },
+          {
+            "task": "Prepare the slides",
+            "assignee": "Petra",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-06",
+            "due_text": "before next week",
+            "note": null
+          },
+          {
+            "task": "Poslati ponudbo",
+            "assignee": "Janez",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-07",
+            "due_text": "naslednji teden",
+            "note": null
+          }
+        ]
+      },
+      "expected": {
+        "item_count": {
+          "min": 3,
+          "max": 3
+        },
+        "items": [
+          {
+            "assignee": "Ana",
+            "due_date": "2026-12-07"
+          },
+          {
+            "assignee": "Petra",
+            "due_date": "2026-12-06"
+          },
+          {
+            "assignee": "Janez",
+            "due_date": "2026-12-07"
+          }
+        ],
+        "due_date_needs_wording": true
       }
     }
   ]

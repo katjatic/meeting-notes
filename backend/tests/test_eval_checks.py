@@ -45,8 +45,9 @@ def test_wrong_due_date_fails() -> None:
     assert check_expectations(case["expected"], items_of(case))
 
 
-def test_invented_due_date_fails_when_no_meeting_date_was_given() -> None:
+def test_invented_due_date_fails_when_the_case_forbids_dates() -> None:
     case = case_by_id("02_en_neurejen")
+    case["expected"]["all_due_dates_null"] = True
     case["canned_llm_response"]["action_items"][0]["due_date"] = "2026-12-04"
 
     assert any("invented" in f for f in check_expectations(case["expected"], items_of(case)))
@@ -122,3 +123,52 @@ def test_a_split_task_fails_the_item_count() -> None:
     case["canned_llm_response"]["action_items"].append(extra)
 
     assert any("action items" in f for f in check_expectations(case["expected"], items_of(case)))
+
+
+# ----------------------------------------------------------------------------
+# Deadlines that come from the text
+# ----------------------------------------------------------------------------
+
+
+def test_the_deadline_case_accepts_its_own_canned_answer() -> None:
+    case = case_by_id("16_deadlines_realen_primer")
+
+    assert check_expectations(case["expected"], items_of(case)) == []
+
+
+def test_an_invented_deadline_for_the_task_without_one_fails() -> None:
+    case = case_by_id("16_deadlines_realen_primer")
+    retry = next(i for i in case["canned_llm_response"]["action_items"] if "retry" in i["task"])
+    retry["due_date"], retry["due_text"] = "2026-12-04", "Friday"
+
+    failures = check_expectations(case["expected"], items_of(case))
+
+    assert any("retry" in failure for failure in failures)
+
+
+def test_a_date_without_words_of_the_notes_is_called_invented() -> None:
+    case = case_by_id("16_deadlines_realen_primer")
+    marko = next(i for i in case["canned_llm_response"]["action_items"] if i["assignee"] == "Marko")
+    marko["due_text"] = None
+
+    failures = check_expectations(case["expected"], items_of(case))
+
+    assert any("no words of the notes" in failure for failure in failures)
+
+
+def test_a_missing_deadline_fails_for_before_next_week() -> None:
+    case = case_by_id("16_deadlines_realen_primer")
+    q3 = next(i for i in case["canned_llm_response"]["action_items"] if "Q3" in i["task"])
+    q3["due_date"] = None
+
+    failures = check_expectations(case["expected"], items_of(case))
+
+    assert any("Q3" in failure for failure in failures)
+
+
+def test_the_task_contains_key_matches_part_of_the_task_text() -> None:
+    case = case_by_id("16_deadlines_realen_primer")
+    items = items_of(case)
+
+    assert item_matches({"task_contains": "RETRY"}, items[0])
+    assert not item_matches({"task_contains": "laptop"}, items[0])

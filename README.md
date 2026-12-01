@@ -30,10 +30,19 @@ npm run dev
 Open http://localhost:5173. The backend must be running on port 8000: the dev server forwards `/notes` and `/action-items` to it, so no extra setup is needed. If the page says it cannot reach the server, start the backend first.
 
 ### Using the app
+The page has two tabs.
+
+**New notes**
 1. Paste or type the meeting notes, or click **Import .txt file** (the text is put into the field, so you can edit it before sending; a file over 20,000 characters is refused, never cut).
 2. Optionally enter the **meeting date** (it turns "by Friday" into a date; a line such as `Datum: 1. 12. 2026` inside the notes works too) and **your name** (so that "I" or "jaz" in the notes is assigned to you; the name is remembered in the browser).
-3. Click **Extract action items**. The result appears at the top of the list. Tick a task to mark it done.
-4. **Copy notes** copies the original text, **Copy action items** copies the tasks as plain text.
+3. Click **Extract action items**. If there is no meeting date (neither in the field nor on a `Datum:` line in the notes), a warning asks you to confirm: the deadlines are then counted from today. The page then switches to the second tab and tells how many tasks were found.
+
+**Action items** (a table: What, Who, When, Done, Details)
+- The icon button in the **Done** column marks a task as done (or not done again). Done tasks are hidden unless **Show completed** is ticked.
+- **When** shows the due date as a date. Click it to sort by date; tasks without an exact date (shown as "—", the words of the notes are in the tooltip and in the details) always stay at the end. If you do not enter a meeting date, relative dates such as "by Friday" are counted from today.
+- The two fields under the column titles filter the table: **Search** (the What column) and **Name** (the Who column, also finds "Everyone" and "Unassigned"; a task for several people is found under each of their names).
+- The arrow in the **Details** column opens the meeting details: meeting date, when the notes were added, who added them, and the original notes in a scrollable field with **Copy notes**.
+- **Copy list** copies the tasks that are shown as plain text.
 
 ### Tests
 ```

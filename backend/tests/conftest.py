@@ -1,4 +1,5 @@
 from collections.abc import Callable, Iterator
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,11 +8,15 @@ from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401  (registers the ORM models on Base.metadata)
 from app.database import Base, create_database_engine, get_db
+from app.dependencies import get_today
 from app.main import app
 from app.services.llm import get_llm_providers
 from app.services.provider_health import ProviderHealth, get_provider_health
 from tests.fakes import FakeClock, FakeProvider
 from tests.helpers import working_provider
+
+# Tuesday. Notes without a date are counted from here, so the tests do not depend on the day.
+FIXED_TODAY = date(2026, 12, 1)
 
 
 @pytest.fixture
@@ -67,5 +72,6 @@ def client(
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_llm_providers] = lambda: llm_providers
     app.dependency_overrides[get_provider_health] = lambda: provider_health
+    app.dependency_overrides[get_today] = lambda: FIXED_TODAY
     yield TestClient(app)
     app.dependency_overrides.clear()

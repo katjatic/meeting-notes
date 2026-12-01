@@ -143,16 +143,16 @@ def test_user_message_wraps_notes_and_meeting_date(client: TestClient, configure
     assert "<meeting_date>2026-12-01</meeting_date>" in user_message
 
 
-def test_user_message_has_no_meeting_date_when_none_is_given(
+def test_without_a_meeting_date_today_is_sent_and_nothing_is_saved_for_it(
     client: TestClient, configure_llm: ConfigureLLM
 ):
     provider = working_provider()
     configure_llm(provider)
 
-    extract(client)
+    response = extract(client)
 
-    (_system_prompt, user_message) = provider.calls[0]
-    assert "<meeting_date>" not in user_message
+    assert "<meeting_date>2026-12-01</meeting_date>" in provider.calls[0][1]
+    assert response.json()["meeting_date"] is None  # the saved date is what the user entered
 
 
 # ----------------------------------------------------------------------------
@@ -492,13 +492,17 @@ def test_calendar_is_sent_when_the_meeting_date_is_known(
     assert "Friday (petek, Freitag) 2026-12-04" in user_message
 
 
-def test_no_calendar_without_a_meeting_date(client: TestClient, configure_llm: ConfigureLLM):
+def test_without_any_date_the_calendar_starts_today(
+    client: TestClient, configure_llm: ConfigureLLM
+):
     provider = working_provider()
     configure_llm(provider)
 
     extract(client, text="Ana sends the report by Friday.")
 
-    assert "<calendar>" not in provider.calls[0][1]
+    user_message = provider.calls[0][1]
+    assert "Tuesday (torek, Dienstag) 2026-12-01 (meeting day)" in user_message
+    assert "Friday (petek, Freitag) 2026-12-04" in user_message
 
 
 def test_a_labelled_date_in_the_notes_is_used_for_the_llm_but_not_saved(
@@ -818,3 +822,32 @@ def test_the_log_names_the_providers_that_were_cooling_down(
     assert records[0]["providers_in_cooldown"] == []
     assert records[1]["providers_in_cooldown"] == ["groq"]
     assert [a["provider"] for a in records[1]["attempts"]] == ["google"]
+
+
+def test_a_date_in_the_notes_beats_today_and_the_field_beats_both(
+    client: TestClient, configure_llm: ConfigureLLM
+):
+    provider = working_provider()
+    configure_llm(provider)
+
+    extract(client, text="Datum: 8. 12. 2026\nAna pošlje poročilo.")
+    extract(client, text="Datum: 8. 12. 2026\nAna pošlje poročilo.", meeting_date="2026-12-15")
+
+    assert "<meeting_date>2026-12-08</meeting_date>" in provider.calls[0][1]
+    assert "<meeting_date>2026-12-15</meeting_date>" in provider.calls[1][1]
+
+
+def test_the_anchors_are_sent_with_the_calendar(client: TestClient, configure_llm: ConfigureLLM):
+    provider = working_provider()
+    configure_llm(provider)
+
+    extract(client, meeting_date="2026-12-01")
+
+    user_message = provider.calls[0][1]
+    assert "<anchors>" in user_message
+    assert "before next week, by the end of the week" in user_message
+    assert ": 2026-12-06" in user_message
+    assert "next week, on its own" in user_message
+    assert ": 2026-12-07" in user_message
+    assert "by the end of the month" in user_message
+    assert ": 2026-12-31" in user_message

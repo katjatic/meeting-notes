@@ -247,3 +247,17 @@ def test_author_is_part_of_the_log_record(
 
     (record,) = records_of(caplog, EXTRACTION_LOGGER_NAME)
     assert record["author"] == "Mojca"
+
+
+def test_the_log_records_which_date_the_relative_dates_were_counted_from(
+    client: TestClient, configure_llm: ConfigureLLM, caplog: pytest.LogCaptureFixture
+):
+    configure_llm(working_provider(items=[]))
+
+    extract(client)
+    extract(client, meeting_date="2026-12-08")
+    extract(client, text="Datum: 3. 12. 2026\nAna pošlje poročilo.")
+
+    records = records_of(caplog, EXTRACTION_LOGGER_NAME)
+    assert [r["meeting_date_used"] for r in records] == ["2026-12-01", "2026-12-08", "2026-12-03"]
+    assert [r["meeting_date"] for r in records] == [None, "2026-12-08", None]

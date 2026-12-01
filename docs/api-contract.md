@@ -12,7 +12,7 @@ Request body:
 { "text": "raw meeting notes", "meeting_date": "2026-12-01", "author": "Mojca" }
 ```
 - `text`: required, whitespace is stripped, 1 to 20,000 characters.
-- `meeting_date`: optional, `YYYY-MM-DD`. Used to convert relative due dates ("Friday") into dates. If it is missing, a labelled date line inside the notes (for example `Datum: 1. 12. 2026`, `Date: 2026-12-01`) is used for the conversion instead. The saved `meeting_date` stays what was sent.
+- `meeting_date`: optional, `YYYY-MM-DD`. Used to convert relative due dates ("Friday") into dates. If it is missing, a labelled date line inside the notes (for example `Datum: 1. 12. 2026`, `Date: 2026-12-01`) is used for the conversion instead, and if there is none, today (the day the notes are submitted, server date) is used. Without a reference date the model cannot turn "by Friday" into a date. The saved `meeting_date` stays what was sent (null when it was not sent).
 - `author`: optional, up to 100 characters, the person who submits the notes. A blank value counts as no author. The author is not sent to the language model; it is used when a response is built: a task that the speaker states for themselves ("I", "jaz", "ich") is shown with the author as assignee. The stored item keeps exactly what the model returned ("Jaz"); the assignee is only resolved in the responses. Without an author the assignee is a label in the language of that word: "Avtor zapisnika" ("jaz"), "Notes author" ("I", "me"), "Verfasser des Protokolls" ("ich"). If the notes name the speaker ("Ana: Jaz pripravim ..."), that name is used.
 
 Response `201`:
@@ -67,7 +67,7 @@ Every error response has the body `{ "detail": "human readable message" }`.
 On every `502` and `504`, nothing is saved: the note and its items are saved in one transaction only after the response is validated.
 
 ## LLM behaviour
-- The dates of the weekdays are worked out by the application, not by the model: it sends the meeting date and a calendar of the following 14 days. The model copies a first person word as written ("Jaz"), and the application replaces it with the author or an author label in the responses (not in the database). The raw response is logged unchanged.
+- The dates are worked out by the application, not by the model: it sends the meeting date, a calendar of the following 32 days (the first 14 with weekday names in English, Slovenian and German) and a small dictionary of phrases ("before next week", "by the end of the week/month") with their dates. A due date must come from a deadline stated in the notes for that task, or from the date of an event the task prepares for; the model must not invent one, and a date always comes with the words of the notes it comes from (`due_text`). The model copies a first person word as written ("Jaz"), and the application replaces it with the author or an author label in the responses (not in the database). The raw response is logged unchanged.
 - The prompt is `backend/app/prompts/extraction_system_prompt.md`. The expected JSON is described by `backend/app/schemas/llm.py`.
 - Each provider call has a hard timeout of 2 seconds (`LLM_TIMEOUT_SECONDS`).
 - The fallback provider (Google AI Studio) is used once, and only when the primary provider (Groq) fails: API error, rate limit, or timeout.

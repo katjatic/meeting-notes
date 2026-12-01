@@ -22,10 +22,11 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - The system prompt lives in `backend/app/prompts/extraction_system_prompt.md`. Load it from the file; never inline it in code.
 - The prompt output schema, the Pydantic response model, and the frontend types must always match. Change all three together.
 - The prompt is provider-independent: the same prompt is used for Groq and Google AI Studio. Keep it compact, because it costs tokens on every call.
-- The user message wraps the notes in `<notes>...</notes>`. It also contains, when known, `<meeting_date>` (the field, or a labelled date inside the notes) and `<calendar>` (the next 14 days with weekday names, built in code: never let the model work out weekdays). The author is not sent to the model.
+- The user message wraps the notes in `<notes>...</notes>`. It also contains, when known, `<meeting_date>` (always present: the field, else a labelled date inside the notes, else today, see `reference_date`) `<calendar>` (the next 32 days; the first 14 with weekday names) and `<anchors>` (phrases such as "before next week" with their dates). Both are built in code: never let the model work out weekdays or phrase dates. A due date must come from a deadline in the notes and always has `due_text`; no deadline means null. The author is not sent to the model.
 - Action items are saved exactly as the model returned them (audit record). A first person word ("Jaz", "I", "Ich") is only resolved when a response is built (`services/assignee.py`, `services/presentation.py`): it is shown as the author, or as a label such as "Avtor zapisnika" / "Notes author" when the author is unknown. Never write the resolved value to the database.
 - Prefer the provider's structured output mode (JSON mode / response schema), and still validate every response with the Pydantic model.
 - Providers live in `backend/app/services/providers/`. Model ids are settings (`GROQ_MODEL`, `GOOGLE_MODEL`). Both use JSON mode and temperature 0. SDK retries are disabled, and a hard total deadline wraps every call.
+- A task for several people ("A or B", "A and B") keeps all the names in `assignee` as written ("Ana ali Mijta"); it is not split and not left empty.
 - A provider that reports a usage limit (429) goes on a cooldown (`services/provider_health.py`) for the time it asked, and the other provider is primary meanwhile. Timeouts and server errors do not start a cooldown. Tests must use a fresh `ProviderHealth` with a fake clock (the `provider_health` fixture), never the shared instance.
 - A provider is only used if its API key is set. Never put API keys in code, logs, or error messages.
 - An empty `action_items` list is a valid result and is saved normally.
@@ -89,7 +90,11 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - Use TypeScript types that match the backend response models.
 - Install dependencies: `cd frontend && npm install`
 - Run the dev server: `cd frontend && npm run dev` (needs the backend on port 8000; Vite proxies `/notes` and `/action-items`)
-- Structure: `src/api/` (the only place that calls the backend), `src/components/`, `src/hooks/`, `src/lib/` (pure helpers), `src/types/` (mirrors the backend schemas).
+- Structure: `src/api/` (the only place that calls the backend), `src/components/`, `src/hooks/`, `src/lib/` (pure helpers: filtering and sorting of the table are in `lib/rows.ts`), `src/types/` (mirrors the backend schemas).
+- The page has two tabs (new notes, table of action items). The selected tab and its panel are drawn as one shape; check the look in a browser after CSS changes (a screenshot with Playwright and the installed Chrome works).
+- The filters are fields in a second header row of the table, so the table (with its header) stays visible when the filters match nothing.
+- Submitting notes without a meeting date asks for confirmation (a dialog); the warning is skipped when the notes have a labelled date line. `lib/meetingDate.ts` mirrors the backend rule (`find_meeting_date_in_text`): change both together.
+- The table shows due dates as dates only (never "by Friday"); the words of the notes are in a tooltip, in the details, and in a copied list when there is no exact date.
 - UI texts are English. Limits in `src/lib/limits.ts` mirror the backend; change both together.
 - Never cut or change the text of the user silently (for example an imported file that is too long is refused with a message).
 - Component tests mock `src/api/notes` and use Testing Library with `userEvent`; test what the user sees (labels, roles, messages), not implementation details.
