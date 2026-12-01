@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
-import { listNotes, setActionItemDone } from '../api/notes'
+import { deleteActionItem, listNotes, setActionItemDone } from '../api/notes'
 import type { ActionItem, Note } from '../types/notes'
 
 function describe(error: unknown): string {
@@ -64,5 +64,17 @@ export function useNotes() {
     )
   }, [])
 
-  return { notes, isLoading, loadError, reload, addNote, toggleDone }
+  // Throws an ApiError when the server refuses; the list stays as it was. The note with its
+  // original text stays on the server even when its last task is deleted.
+  const deleteItem = useCallback(async (item: ActionItem) => {
+    await deleteActionItem(item.id)
+    setNotes((current) =>
+      current.map((note) => ({
+        ...note,
+        action_items: note.action_items.filter((existing) => existing.id !== item.id),
+      })),
+    )
+  }, [])
+
+  return { notes, isLoading, loadError, reload, addNote, toggleDone, deleteItem }
 }

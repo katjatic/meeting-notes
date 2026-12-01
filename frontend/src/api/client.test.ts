@@ -27,6 +27,12 @@ describe('request', () => {
     await expect(request('/notes')).resolves.toEqual([{ id: 1 }])
   })
 
+  it('returns nothing for a response without a body (204)', async () => {
+    stubFetch(new Response(null, { status: 204 }))
+
+    await expect(request('/action-items/1', { method: 'DELETE' })).resolves.toBeUndefined()
+  })
+
   it('sends the body with a JSON content type', async () => {
     const fetchMock = stubFetch(jsonResponse({}))
 

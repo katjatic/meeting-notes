@@ -11,6 +11,7 @@ from app.schemas.llm import LLMActionItem
 from app.services.notes_repository import (
     NoteSaveError,
     create_note_with_items,
+    delete_action_item,
     list_notes,
     set_action_item_done,
 )
@@ -211,3 +212,49 @@ def test_author_is_saved_with_the_note(session_factory: sessionmaker[Session]) -
 
         assert with_author.author == "Mojca"
         assert without_author.author is None
+
+
+# ----------------------------------------------------------------------------
+# delete_action_item
+# ----------------------------------------------------------------------------
+
+
+def test_deleting_removes_only_that_row(session_factory: sessionmaker[Session]) -> None:
+    with session_factory() as session:
+        items = [llm_item(task="A"), llm_item(task="B")]
+        note = create_note_with_items(session, "Text", None, items)
+        first_id = note.action_items[0].id
+
+        assert delete_action_item(session, first_id) is True
+
+        assert [item.task for item in session.scalars(select(ActionItem))] == ["B"]
+        assert count_rows(session, Note) == 1
+
+
+def test_deleting_an_unknown_item_changes_nothing(session_factory: sessionmaker[Session]) -> None:
+    with session_factory() as session:
+        create_note_with_items(session, "Text", None, [llm_item()])
+
+        assert delete_action_item(session, 999) is False
+
+        assert count_rows(session, ActionItem) == 1
+
+
+def test_a_failing_delete_is_rolled_back_with_a_clear_error(
+    session_factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    with session_factory() as session:
+        note = create_note_with_items(session, "Text", None, [llm_item()])
+        item_id = note.action_items[0].id
+
+        def failing_commit() -> None:
+            raise OperationalError("DELETE", {}, Exception("disk full"))
+
+        monkeypatch.setattr(session, "commit", failing_commit)
+        with pytest.raises(NoteSaveError, match="could not be deleted"):
+            delete_action_item(session, item_id)
+        monkeypatch.undo()
+
+        assert count_rows(session, ActionItem) == 1

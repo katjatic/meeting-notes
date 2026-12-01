@@ -41,5 +41,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     throw new ApiError(await readErrorMessage(response), response.status)
   }
+  // 204 No Content (a successful delete) has no body to read.
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }

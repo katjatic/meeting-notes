@@ -14,9 +14,10 @@ import { ActionItemsTable } from './ActionItemsTable'
 interface ActionItemsTabProps {
   notes: Note[]
   onToggleDone: (item: ActionItem) => Promise<void>
+  onDelete: (item: ActionItem) => Promise<void>
 }
 
-export function ActionItemsTab({ notes, onToggleDone }: ActionItemsTabProps) {
+export function ActionItemsTab({ notes, onToggleDone, onDelete }: ActionItemsTabProps) {
   const [showCompleted, setShowCompleted] = useState(false)
   const [name, setName] = useState('')
   const [query, setQuery] = useState('')
@@ -90,6 +91,7 @@ export function ActionItemsTab({ notes, onToggleDone }: ActionItemsTabProps) {
           sortDirection={sortDirection}
           onSortDirectionChange={setSortDirection}
           onToggleDone={onToggleDone}
+          onDelete={onDelete}
           query={query}
           onQueryChange={setQuery}
           name={name}

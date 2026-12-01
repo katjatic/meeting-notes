@@ -2,17 +2,20 @@ import { useEffect, useState } from 'react'
 import { copyText } from '../lib/clipboard'
 import { formatDate, formatDateTime } from '../lib/format'
 import type { ActionItem, Note } from '../types/notes'
+import { DeleteTaskDialog } from './DeleteTaskDialog'
 
 const COPY_STATUS_DURATION_MS = 2500
 
 interface MeetingDetailsProps {
   item: ActionItem
   note: Note
+  onDelete: (item: ActionItem) => Promise<void>
 }
 
 // What is known about the meeting of an action item, and the notes it came from.
-export function MeetingDetails({ item, note }: MeetingDetailsProps) {
+export function MeetingDetails({ item, note, onDelete }: MeetingDetailsProps) {
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   // The message disappears on its own, so an old "Copied" is never misleading.
   useEffect(() => {
@@ -68,7 +71,17 @@ export function MeetingDetails({ item, note }: MeetingDetailsProps) {
         <span role="status" className="hint">
           {copyStatus}
         </span>
+        <button
+          type="button"
+          className="button button-danger-outline push-right"
+          onClick={() => setIsDeleting(true)}
+        >
+          Delete task…
+        </button>
       </div>
+      {isDeleting && (
+        <DeleteTaskDialog item={item} onDelete={onDelete} onClose={() => setIsDeleting(false)} />
+      )}
     </div>
   )
 }

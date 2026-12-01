@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
@@ -6,12 +6,16 @@ import { makeItem, makeNote } from '../test/factories'
 import type { ActionItem, Note } from '../types/notes'
 import { ActionItemsTab } from './ActionItemsTab'
 
-function setup(notes: Note[], onToggleDone = vi.fn().mockResolvedValue(undefined)) {
+function setup(
+  notes: Note[],
+  onToggleDone = vi.fn().mockResolvedValue(undefined),
+  onDelete = vi.fn().mockResolvedValue(undefined),
+) {
   const user = userEvent.setup()
   // user-event installs a clipboard stub on setup. Spy on it to see what was copied.
   const writeText = vi.spyOn(navigator.clipboard, 'writeText')
-  render(<ActionItemsTab notes={notes} onToggleDone={onToggleDone} />)
-  return { user, onToggleDone, writeText }
+  render(<ActionItemsTab notes={notes} onToggleDone={onToggleDone} onDelete={onDelete} />)
+  return { user, onToggleDone, onDelete, writeText }
 }
 
 // The tasks in the order the table shows them, read from the labels of the "done" buttons.
@@ -251,7 +255,7 @@ describe('filtering', () => {
 
   it('offers the known names while typing', () => {
     const { container } = render(
-      <ActionItemsTab notes={notes()} onToggleDone={vi.fn()} />,
+      <ActionItemsTab notes={notes()} onToggleDone={vi.fn()} onDelete={vi.fn()} />,
     )
 
     const offered = [...container.querySelectorAll('datalist option')].map((o) =>
@@ -468,5 +472,204 @@ describe('copying the list', () => {
       '- [ ] Sooner (Ana, due 2 Dec 2026)\n- [ ] Later (Ana, due 8 Dec 2026)',
     )
     expect(await screen.findByText('Copied the list.')).toBeInTheDocument()
+  })
+})
+
+describe('deleting a task', () => {
+  const item = () => makeItem({ task: 'Send the report', assignee: 'Ana' })
+
+  async function openDeleteDialog(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: 'Details: Send the report' }))
+    await user.click(screen.getByRole('button', { name: /delete task/i }))
+  }
+
+  const dialog = () => screen.getByRole('alertdialog')
+  const confirmButton = () => within(dialog()).getByRole('button', { name: /^delete task$/i })
+  const typedWord = () => within(dialog()).getByLabelText(/type delete to confirm/i)
+
+  it('has a delete button in the details of the task, not in the table row', async () => {
+    const { user } = setup([noteWith(item())])
+
+    expect(screen.queryByRole('button', { name: /delete task/i })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Details: Send the report' }))
+
+    expect(screen.getByRole('button', { name: /delete task/i })).toBeInTheDocument()
+  })
+
+  it('asks for confirmation first, shows which task, and deletes nothing yet', async () => {
+    const { user, onDelete } = setup([noteWith(item())])
+
+    await openDeleteDialog(user)
+
+    expect(dialog()).toHaveAccessibleName('Delete this task?')
+    expect(dialog()).toHaveTextContent('Send the report')
+    expect(dialog()).toHaveTextContent(/cannot be undone/i)
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  it('puts the focus in the field where the word has to be typed', async () => {
+    const { user } = setup([noteWith(item())])
+
+    await openDeleteDialog(user)
+
+    expect(typedWord()).toHaveFocus()
+  })
+
+  it('keeps the delete button disabled until the word delete is typed', async () => {
+    const { user } = setup([noteWith(item())])
+    await openDeleteDialog(user)
+    expect(confirmButton()).toBeDisabled()
+
+    await user.type(typedWord(), 'dele')
+    expect(confirmButton()).toBeDisabled()
+
+    await user.type(typedWord(), 'te')
+    expect(confirmButton()).toBeEnabled()
+  })
+
+  it.each(['DELETE', '  Delete  '])('accepts "%s" (capital letters and spaces do not matter)', async (typed) => {
+    const { user } = setup([noteWith(item())])
+    await openDeleteDialog(user)
+
+    await user.type(typedWord(), typed)
+
+    expect(confirmButton()).toBeEnabled()
+  })
+
+  it.each(['deleted', 'del ete', 'yes', 'remove', 'de1ete'])(
+    'does not accept "%s"',
+    async (typed) => {
+      const { user } = setup([noteWith(item())])
+      await openDeleteDialog(user)
+
+      await user.type(typedWord(), typed)
+
+      expect(confirmButton()).toBeDisabled()
+    },
+  )
+
+  it('deletes the task once the word is typed and the button is clicked', async () => {
+    const task = item()
+    const { user, onDelete } = setup([noteWith(task)])
+    await openDeleteDialog(user)
+    await user.type(typedWord(), 'delete')
+
+    await user.click(confirmButton())
+
+    expect(onDelete).toHaveBeenCalledWith(task)
+    expect(onDelete).toHaveBeenCalledTimes(1)
+  })
+
+  it('also confirms with the Enter key, but only when the word is right', async () => {
+    const task = item()
+    const { user, onDelete } = setup([noteWith(task)])
+    await openDeleteDialog(user)
+
+    await user.type(typedWord(), 'delet{Enter}')
+    expect(onDelete).not.toHaveBeenCalled()
+
+    await user.type(typedWord(), 'e{Enter}')
+    expect(onDelete).toHaveBeenCalledWith(task)
+  })
+
+  it('does not delete when the form is submitted without the word, by any way', async () => {
+    const { user, onDelete } = setup([noteWith(item())])
+    await openDeleteDialog(user)
+    await user.type(typedWord(), 'nope')
+
+    // The browser would not submit with a disabled button; a script could.
+    fireEvent.submit(typedWord().closest('form') as HTMLFormElement)
+
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  it('keeps the task when the user chooses to keep it', async () => {
+    const { user, onDelete } = setup([noteWith(item())])
+    await openDeleteDialog(user)
+    await user.type(typedWord(), 'delete')
+
+    await user.click(within(dialog()).getByRole('button', { name: /keep task/i }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  it('is cancelled with the Escape key', async () => {
+    const { user, onDelete } = setup([noteWith(item())])
+    await openDeleteDialog(user)
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  it('starts empty the next time, so a typed word is never remembered', async () => {
+    const { user } = setup([noteWith(item())])
+    await openDeleteDialog(user)
+    await user.type(typedWord(), 'delete')
+    await user.keyboard('{Escape}')
+
+    await user.click(screen.getByRole('button', { name: /delete task/i }))
+
+    expect(typedWord()).toHaveValue('')
+    expect(confirmButton()).toBeDisabled()
+  })
+
+  it('keeps the keyboard inside the dialog', async () => {
+    const { user } = setup([noteWith(item())])
+    await openDeleteDialog(user)
+    await user.type(typedWord(), 'delete')
+
+    await user.tab() // the keep button
+    await user.tab() // the delete button
+    await user.tab() // wraps around to the field
+    expect(typedWord()).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(confirmButton()).toHaveFocus()
+  })
+
+  it('shows the message of the server and stays open when deleting fails', async () => {
+    const { user } = setup(
+      [noteWith(item())],
+      undefined,
+      vi.fn().mockRejectedValue(new ApiError('Action item 3 not found', 404)),
+    )
+    await openDeleteDialog(user)
+    await user.type(typedWord(), 'delete')
+
+    await user.click(confirmButton())
+
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Action item 3 not found')
+    expect(confirmButton()).toBeEnabled() // the user can try again
+  })
+
+  it('shows a generic message for an unexpected error', async () => {
+    const { user } = setup([noteWith(item())], undefined, vi.fn().mockRejectedValue(new Error('x')))
+    await openDeleteDialog(user)
+    await user.type(typedWord(), 'delete')
+
+    await user.click(confirmButton())
+
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent(/could not be deleted/i)
+  })
+
+  it('blocks a second click while the task is being deleted', async () => {
+    let finish: () => void = () => {}
+    const { user, onDelete } = setup(
+      [noteWith(item())],
+      undefined,
+      vi.fn(() => new Promise<void>((resolve) => (finish = resolve))),
+    )
+    await openDeleteDialog(user)
+    await user.type(typedWord(), 'delete')
+
+    await user.click(confirmButton())
+
+    expect(within(dialog()).getByRole('button', { name: /deleting/i })).toBeDisabled()
+    expect(typedWord()).toBeDisabled()
+    expect(onDelete).toHaveBeenCalledTimes(1)
+    finish()
   })
 })

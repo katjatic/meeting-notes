@@ -8,6 +8,7 @@
   --accent-text: #ffffff;
   --danger: #b3261e;
   --danger-bg: #fdecea;
+  --danger-solid: #b3261e;
   --ok: #1d7a46;
   --ok-bg: #e5f5ec;
   color-scheme: light dark;
@@ -26,6 +27,7 @@
     --accent-text: #0e1420;
     --danger: #ff8a80;
     --danger-bg: #3a1f1d;
+    --danger-solid: #c4352c;
     --ok: #6fd29b;
     --ok-bg: #1b3326;
   }
@@ -491,4 +493,37 @@ input[type='search'] {
   min-width: 0;
   padding: 6px 8px;
   font-size: 0.875rem;
+}
+
+/* Deleting */
+.button-danger {
+  color: #fff;
+  background: var(--danger-solid);
+  border-color: var(--danger-solid);
+}
+
+.button-danger-outline {
+  color: var(--danger);
+  background: transparent;
+  border-color: var(--danger);
+}
+
+.push-right {
+  margin-left: auto;
+}
+
+.dialog-task {
+  padding: 8px 10px;
+  font-weight: 600;
+  background: var(--bg);
+  border-radius: 6px;
+}
+
+.dialog-body label {
+  display: block;
+  margin: 12px 0 4px;
+}
+
+.dialog-body input[type='text'] {
+  width: 100%;
 }

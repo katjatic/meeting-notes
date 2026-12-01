@@ -50,15 +50,18 @@ Request body: `{ "done": true }`. Any other field is rejected. Response `200`: t
 
 `completed_at` is set by the server and cannot be sent by the client: it is set to the current time (UTC) when the item becomes done, it keeps its original value if the item is already done, and it is `null` again when the item is marked as not done.
 
-`PUT` and `DELETE` on `/action-items/{id}` are not available (`405`).
+### DELETE /action-items/{id}
+Delete one action item. This is an explicit decision of the user: the interface asks to type the word `delete` first. Response `204` without a body. The note with its original text stays, even when its last action item is deleted. The deletion is logged (item id, note id and the text of the task); the raw answer of the model stays in the extraction log.
+
+`PUT` on `/action-items/{id}` is not available (`405`).
 
 ## Errors
 Every error response has the body `{ "detail": "human readable message" }`.
 
 | Status | When |
 |---|---|
-| 404 | `PATCH` on an action item that does not exist |
-| 405 | `PUT` or `DELETE` on an action item |
+| 404 | `PATCH` or `DELETE` on an action item that does not exist |
+| 405 | `PUT` on an action item |
 | 422 | Invalid request: empty or too long `text`, invalid `meeting_date`, extra fields in `PATCH` |
 | 502 | The LLM response is unusable (not valid JSON, schema mismatch), or the providers failed |
 | 504 | Every provider call that was attempted timed out |

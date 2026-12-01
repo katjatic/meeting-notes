@@ -11,6 +11,7 @@ interface ActionItemsTableProps {
   sortDirection: SortDirection
   onSortDirectionChange: (direction: SortDirection) => void
   onToggleDone: (item: ActionItem) => Promise<void>
+  onDelete: (item: ActionItem) => Promise<void>
   // The filters are part of the table: one field under each column they belong to.
   query: string
   onQueryChange: (query: string) => void
@@ -27,6 +28,7 @@ export function ActionItemsTable({
   sortDirection,
   onSortDirectionChange,
   onToggleDone,
+  onDelete,
   query,
   onQueryChange,
   name,
@@ -111,6 +113,7 @@ export function ActionItemsTable({
                 isExpanded={expandedIds.has(row.item.id)}
                 onToggleExpanded={toggleExpanded}
                 onToggleDone={onToggleDone}
+                onDelete={onDelete}
               />
             ))
           )}

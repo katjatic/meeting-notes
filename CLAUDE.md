@@ -13,7 +13,7 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 ## Core rules
 - The extraction endpoint is `POST /notes/extract`.
 - If the LLM response is invalid or unusable, discard the submission and return an error. Never save partial or bad data.
-- Extracted action items are immutable after creation. Only the `done` status can change (the server maintains `completed_at` from it).
+- Extracted action items are immutable after creation. Only the `done` status can change (the server maintains `completed_at` from it). The one exception is deleting an item (`DELETE /action-items/{id}`), which the user has to confirm by typing the word `delete` in the interface. A deleted item is logged, and the note with its original text stays.
 - Log the full note text and the raw LLM response for every extraction (see the Logging section).
 - Extraction should complete in under 2 seconds. Report when this target is missed.
 
@@ -26,6 +26,7 @@ Full scope and context: `docs/project-description.md`. Read it when starting a n
 - Action items are saved exactly as the model returned them (audit record). A first person word ("Jaz", "I", "Ich") is only resolved when a response is built (`services/assignee.py`, `services/presentation.py`): it is shown as the author, or as a label such as "Avtor zapisnika" / "Notes author" when the author is unknown. Never write the resolved value to the database.
 - Prefer the provider's structured output mode (JSON mode / response schema), and still validate every response with the Pydantic model.
 - Providers live in `backend/app/services/providers/`. Model ids are settings (`GROQ_MODEL`, `GOOGLE_MODEL`). Both use JSON mode and temperature 0. SDK retries are disabled, and a hard total deadline wraps every call.
+- Each task is one clear sentence with its context (what and for what, with words from the notes), not a bare "Sort the laptop". Evaluation case 16 checks that tasks have 4 to 22 words and name the occasion.
 - A task for several people ("A or B", "A and B") keeps all the names in `assignee` as written ("Ana ali Mijta"); it is not split and not left empty.
 - A provider that reports a usage limit (429) goes on a cooldown (`services/provider_health.py`) for the time it asked, and the other provider is primary meanwhile. Timeouts and server errors do not start a cooldown. Tests must use a fresh `ProviderHealth` with a fake clock (the `provider_health` fixture), never the shared instance.
 - A provider is only used if its API key is set. Never put API keys in code, logs, or error messages.

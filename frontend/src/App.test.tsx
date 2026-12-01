@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { ApiError } from './api/client'
-import { extractNotes, listNotes, setActionItemDone } from './api/notes'
+import { deleteActionItem, extractNotes, listNotes, setActionItemDone } from './api/notes'
 import { makeItem, makeNote } from './test/factories'
 
 vi.mock('./api/notes')
@@ -11,6 +11,7 @@ vi.mock('./api/notes')
 const mockedList = vi.mocked(listNotes)
 const mockedExtract = vi.mocked(extractNotes)
 const mockedSetDone = vi.mocked(setActionItemDone)
+const mockedDelete = vi.mocked(deleteActionItem)
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -268,5 +269,80 @@ describe('marking tasks done', () => {
     const row = doneButton('Send the report').closest('tr') as HTMLElement
     expect(await within(row).findByRole('alert')).toHaveTextContent('Action item 1 not found')
     expect(doneButton('Send the report', false)).toBeInTheDocument()
+  })
+})
+
+
+describe('deleting tasks', () => {
+  async function openDelete(user: ReturnType<typeof userEvent.setup>, task: string) {
+    await user.click(screen.getByRole('button', { name: `Details: ${task}` }))
+    await user.click(screen.getByRole('button', { name: /delete task/i }))
+  }
+
+  async function setupWithTasks() {
+    const first = makeItem({ task: 'First task' })
+    const second = makeItem({ task: 'Second task' })
+    mockedList.mockResolvedValue([makeNote({ action_items: [first, second] })])
+    const user = userEvent.setup()
+    render(<App />)
+    await goToList(user)
+    await screen.findByRole('table')
+    return { first, second, user }
+  }
+
+  it('removes the task from the list after the word is typed', async () => {
+    const { first, user } = await setupWithTasks()
+    mockedDelete.mockResolvedValue(undefined)
+    await openDelete(user, 'First task')
+
+    await user.type(screen.getByLabelText(/type delete to confirm/i), 'delete')
+    await user.click(screen.getByRole('button', { name: /^delete task$/i }))
+
+    expect(mockedDelete).toHaveBeenCalledWith(first.id)
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Done: First task' })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('button', { name: 'Done: Second task' })).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByText('Showing 1 of 1 action items')).toBeInTheDocument()
+  })
+
+  it('does not call the server when the word was not typed', async () => {
+    const { user } = await setupWithTasks()
+    await openDelete(user, 'First task')
+
+    await user.type(screen.getByLabelText(/type delete to confirm/i), 'nope')
+    await user.click(screen.getByRole('button', { name: /^delete task$/i }))
+
+    expect(mockedDelete).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Done: First task' })).toBeInTheDocument()
+  })
+
+  it('keeps the task and shows the problem when the server refuses', async () => {
+    const { user } = await setupWithTasks()
+    mockedDelete.mockRejectedValue(new ApiError('Action item 1 could not be deleted', 500))
+    await openDelete(user, 'First task')
+
+    await user.type(screen.getByLabelText(/type delete to confirm/i), 'delete')
+    await user.click(screen.getByRole('button', { name: /^delete task$/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be deleted')
+    expect(screen.getByRole('button', { name: 'Done: First task' })).toBeInTheDocument()
+  })
+
+  it('shows the empty message when the last task is deleted', async () => {
+    const only = makeItem({ task: 'Only task' })
+    mockedList.mockResolvedValue([makeNote({ action_items: [only] })])
+    mockedDelete.mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<App />)
+    await goToList(user)
+    await screen.findByRole('table')
+    await openDelete(user, 'Only task')
+
+    await user.type(screen.getByLabelText(/type delete to confirm/i), 'delete')
+    await user.click(screen.getByRole('button', { name: /^delete task$/i }))
+
+    expect(await screen.findByText(/no action items yet/i)).toBeInTheDocument()
   })
 })

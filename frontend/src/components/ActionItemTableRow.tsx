@@ -14,6 +14,7 @@ interface ActionItemTableRowProps {
   isExpanded: boolean
   onToggleExpanded: (itemId: number) => void
   onToggleDone: (item: ActionItem) => Promise<void>
+  onDelete: (item: ActionItem) => Promise<void>
 }
 
 export function ActionItemTableRow({
@@ -21,6 +22,7 @@ export function ActionItemTableRow({
   isExpanded,
   onToggleExpanded,
   onToggleDone,
+  onDelete,
 }: ActionItemTableRowProps) {
   const { item, note } = row
   const [isBusy, setIsBusy] = useState(false)
@@ -89,7 +91,7 @@ export function ActionItemTableRow({
       {isExpanded && (
         <tr id={detailsId} className="row-details">
           <td colSpan={COLUMN_COUNT}>
-            <MeetingDetails item={item} note={note} />
+            <MeetingDetails item={item} note={note} onDelete={onDelete} />
           </td>
         </tr>
       )}

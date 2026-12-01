@@ -42,6 +42,7 @@ The page has two tabs.
 - **When** shows the due date as a date. Click it to sort by date; tasks without an exact date (shown as "—", the words of the notes are in the tooltip and in the details) always stay at the end. If you do not enter a meeting date, relative dates such as "by Friday" are counted from today.
 - The two fields under the column titles filter the table: **Search** (the What column) and **Name** (the Who column, also finds "Everyone" and "Unassigned"; a task for several people is found under each of their names).
 - The arrow in the **Details** column opens the meeting details: meeting date, when the notes were added, who added them, and the original notes in a scrollable field with **Copy notes**.
+- **Delete task…** (in the details) removes a task for good. A window asks you to type the word `delete` first. The notes the task came from stay.
 - **Copy list** copies the tasks that are shown as plain text.
 
 ### Tests

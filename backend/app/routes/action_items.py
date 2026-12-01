@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
 from app.dependencies import DbSession
 from app.models import Note
@@ -16,3 +16,10 @@ def update_action_item(item_id: int, update: ActionItemUpdate, db: DbSession) ->
         raise HTTPException(status_code=404, detail=f"Action item {item_id} not found")
     note = db.get(Note, item.note_id)
     return present_action_item(item, note.author if note else None)
+
+
+@router.delete("/{item_id}", status_code=204)
+def delete_action_item(item_id: int, db: DbSession) -> Response:
+    if not notes_repository.delete_action_item(db, item_id):
+        raise HTTPException(status_code=404, detail=f"Action item {item_id} not found")
+    return Response(status_code=204)

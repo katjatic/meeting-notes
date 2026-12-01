@@ -16,7 +16,7 @@ function describeResult(note: Note): string {
 }
 
 function App() {
-  const { notes, isLoading, loadError, reload, addNote, toggleDone } = useNotes()
+  const { notes, isLoading, loadError, reload, addNote, toggleDone, deleteItem } = useNotes()
   const [selectedTab, setSelectedTab] = useState(NEW_NOTES_TAB)
   const [result, setResult] = useState<string | null>(null)
 
@@ -46,7 +46,7 @@ function App() {
           Try again
         </button>
       )}
-      {!isLoading && !loadError && <ActionItemsTab notes={notes} onToggleDone={toggleDone} />}
+      {!isLoading && !loadError && <ActionItemsTab notes={notes} onToggleDone={toggleDone} onDelete={deleteItem} />}
     </>
   )
 
