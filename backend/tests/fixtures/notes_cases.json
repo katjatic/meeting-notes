@@ -539,6 +539,61 @@
           }
         ]
       }
+    },
+    {
+      "id": "14_slovenski_dnevi",
+      "description": "Slovenian weekday names in inflected forms (do ponedeljka, do srede, do sobote) must map to the right dates.",
+      "meeting_date": "2026-12-01",
+      "author": null,
+      "notes": "Janez pošlje ponudbo stranki do ponedeljka.\nAna pripravi poročilo do srede.\nPetra pokliče stranko do sobote.",
+      "canned_llm_response": {
+        "action_items": [
+          {
+            "task": "Poslati ponudbo stranki",
+            "assignee": "Janez",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-07",
+            "due_text": "do ponedeljka",
+            "note": null
+          },
+          {
+            "task": "Pripraviti poročilo",
+            "assignee": "Ana",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-02",
+            "due_text": "do srede",
+            "note": null
+          },
+          {
+            "task": "Poklicati stranko",
+            "assignee": "Petra",
+            "assigned_to_everyone": false,
+            "due_date": "2026-12-05",
+            "due_text": "do sobote",
+            "note": null
+          }
+        ]
+      },
+      "expected": {
+        "item_count": {
+          "min": 3,
+          "max": 3
+        },
+        "items": [
+          {
+            "assignee": "Janez",
+            "due_date": "2026-12-07"
+          },
+          {
+            "assignee": "Ana",
+            "due_date": "2026-12-02"
+          },
+          {
+            "assignee": "Petra",
+            "due_date": "2026-12-05"
+          }
+        ]
+      }
     }
   ]
 }

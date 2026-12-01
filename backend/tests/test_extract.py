@@ -489,7 +489,7 @@ def test_calendar_is_sent_when_the_meeting_date_is_known(
 
     user_message = provider.calls[0][1]
     assert "<calendar>" in user_message
-    assert "Friday 2026-12-04" in user_message
+    assert "Friday (petek, Freitag) 2026-12-04" in user_message
 
 
 def test_no_calendar_without_a_meeting_date(client: TestClient, configure_llm: ConfigureLLM):
@@ -511,7 +511,7 @@ def test_a_labelled_date_in_the_notes_is_used_for_the_llm_but_not_saved(
 
     user_message = provider.calls[0][1]
     assert "<meeting_date>2026-12-01</meeting_date>" in user_message
-    assert "Friday 2026-12-04" in user_message
+    assert "Friday (petek, Freitag) 2026-12-04" in user_message
     assert response.json()["meeting_date"] is None
 
 

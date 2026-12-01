@@ -9,6 +9,19 @@ from datetime import date, timedelta
 
 CALENDAR_DAYS = 14
 
+# English, Slovenian and German names, Monday first (like date.weekday()). A small model does
+# not reliably map an inflected "do ponedeljka" to "Monday", so every day lists all names.
+# A fixed table instead of strftime: the result must not depend on the system locale.
+WEEKDAY_NAMES = (
+    ("Monday", "ponedeljek", "Montag"),
+    ("Tuesday", "torek", "Dienstag"),
+    ("Wednesday", "sreda", "Mittwoch"),
+    ("Thursday", "četrtek", "Donnerstag"),
+    ("Friday", "petek", "Freitag"),
+    ("Saturday", "sobota", "Samstag"),
+    ("Sunday", "nedelja", "Sonntag"),
+)
+
 # Only a labelled date counts ("Datum: 1. 12. 2026"). A date somewhere in the text could
 # just as well be a due date.
 _LABEL = r"(?:datum(?:\s+sestanka)?|date|meeting\s+date)"
@@ -33,10 +46,11 @@ def find_meeting_date_in_text(text: str) -> date | None:
 
 
 def build_calendar(meeting_date: date, days: int = CALENDAR_DAYS) -> str:
-    """One line per day, from the meeting day on, for example "Friday 2026-12-04"."""
+    """One line per day from the meeting day on: "Friday (petek, Freitag) 2026-12-04"."""
     lines = []
     for offset in range(days):
         day = meeting_date + timedelta(days=offset)
         marker = " (meeting day)" if offset == 0 else ""
-        lines.append(f"{day.strftime('%A')} {day.isoformat()}{marker}")
+        english, slovenian, german = WEEKDAY_NAMES[day.weekday()]
+        lines.append(f"{english} ({slovenian}, {german}) {day.isoformat()}{marker}")
     return "\n".join(lines)

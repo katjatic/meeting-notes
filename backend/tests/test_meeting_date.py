@@ -71,13 +71,27 @@ def test_calendar_lists_the_next_days_with_correct_weekdays() -> None:
     lines = build_calendar(date(2026, 12, 1)).splitlines()
 
     assert len(lines) == CALENDAR_DAYS
-    assert lines[0] == "Tuesday 2026-12-01 (meeting day)"
-    assert lines[3] == "Friday 2026-12-04"
-    assert lines[10] == "Friday 2026-12-11"
-    assert lines[-1] == "Monday 2026-12-14"
+    assert lines[0] == "Tuesday (torek, Dienstag) 2026-12-01 (meeting day)"
+    assert lines[3] == "Friday (petek, Freitag) 2026-12-04"
+    assert lines[10] == "Friday (petek, Freitag) 2026-12-11"
+    assert lines[-1] == "Monday (ponedeljek, Montag) 2026-12-14"
 
 
 def test_calendar_crosses_the_end_of_the_year() -> None:
     lines = build_calendar(date(2026, 12, 30), days=4).splitlines()
 
-    assert lines[-1] == "Saturday 2027-01-02"
+    assert lines[-1] == "Saturday (sobota, Samstag) 2027-01-02"
+
+
+def test_every_weekday_has_all_three_names_in_the_right_order() -> None:
+    lines = build_calendar(date(2026, 12, 7), days=7).splitlines()  # a Monday
+
+    assert [line.split(" 2026")[0].split(" (meeting")[0] for line in lines] == [
+        "Monday (ponedeljek, Montag)",
+        "Tuesday (torek, Dienstag)",
+        "Wednesday (sreda, Mittwoch)",
+        "Thursday (četrtek, Donnerstag)",
+        "Friday (petek, Freitag)",
+        "Saturday (sobota, Samstag)",
+        "Sunday (nedelja, Sonntag)",
+    ]
