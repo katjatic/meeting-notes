@@ -82,7 +82,27 @@ Logs are written to the console and to `LOG_DIR` (default `backend/logs/`): `ext
 Deployment notes: see `docs/deployment.md`.
 
 ## 2. What I would do differently with a full week
-To be filled in.
+
+Everything below assumes what this is: a demo tool for internal use by a small team. Ideas that a public, general purpose product would need are left out on purpose: scaling, Terraform and cloud deployment, the choice of a bigger database, paid services, monitoring, and similar.
+
+**Technically**
+- **Docker and Docker Compose** for the backend, the frontend and a volume for the database, so that a reviewer starts everything with one command instead of two terminals. I stayed with the manual setup on purpose (see `docs/deployment.md`).
+- **CI with GitHub Actions**, run on every push and pull request: backend `pytest` and `ruff`, frontend `npm test`, `npm run lint` and `npm run build`. The evaluation with the real language model would stay manual: it needs API keys, uses tokens, and the answers vary between runs.
+- **Compare models properly.** Groq and Google gave different answers for the same notes (dates, tasks without an owner, duplicates). The evaluation (`python -m evals.run`) already compares them on 14 test notes. With a week I would add more real notes, repeat every run several times, and compare more models (other Groq models, other Gemini versions) on accuracy, speed and cost.
+- **Test whether the 2 second limit is right, but not change it on my own.** The 2 seconds are a requirement of the product owner, so I would not change the time limits myself. I would measure the response time (median and 95th percentile) per model and note length, and bring the numbers and the options to the product owner with the arguments for each, so that the product owner decides. Today every provider call has its own hard 2 second timeout, so with the fallback one request can take about 4 seconds. The options: one total time budget per request (the fallback only gets the time that is left, so a slow answer fails clearly in time instead of slowly); a limit that grows with the length of the notes (long notes are already close to 2 seconds); and skipping for a short time a provider that times out again and again (every request would otherwise lose 2 seconds before the fallback). Each option trades speed, failed requests and used tokens against each other, which is a product decision and not a technical one.
+- **Control the tokens.** One request costs about 1.5 to 2.5 thousand tokens (prompt, calendar and notes) and the free Groq tier allows 200,000 tokens per day. I would shorten the prompt and the calendar, count the tokens of every request, and make the usage visible.
+
+**Usability**
+- **User management:** login, own tasks, and the author taken from the account instead of a free text field. Today the list is shared and everybody can delete.
+- **Several assignees for one task** with a proper confirmation flow. Today "Ana ali Mijta" is kept as one text. I would store a list of people and how they are joined: with "and" ("in") every person has to confirm the task, with "or" ("ali") one confirmation is enough.
+- **Better handling of dates.** The language model still gets a weekday wrong now and then, so I would turn "by Friday", "do petka" and "next week" into dates in code (a date parser for several languages), and handle time zones (today the date of the server is used).
+- **Record which provider and model produced a result,** in the database next to the note. Today only the provider name ("groq" or "google") is in the log, not the exact model, and a user cannot see it. With it, an odd result can be traced to a model, and the models can be compared on real use and not only on the test notes.
+- **Notes management:** a list of notes, search, deleting a whole note and running the extraction again. Today a note can only be reached through its tasks, and it disappears from the view when its last task is deleted.
+
+**UI**
+- **Notifications**, for example "You have 1 task overdue" (this needs reliable dates and users).
+- **Reassigning a task** to another person.
+- **Editing the other fields** of a task (text, due date). Extracted tasks are currently an audit record of what the model produced, so I would keep the original value of the model next to the edited one.
 
 ## 3. One decision I am not fully confident about
 To be filled in.
